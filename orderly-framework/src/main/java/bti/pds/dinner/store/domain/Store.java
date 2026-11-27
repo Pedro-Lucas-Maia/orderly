@@ -103,7 +103,7 @@ public class Store {
             return false;
         }
 
-        StoreStatus calculatedStatus = calculateAutomaticStatus(currentTime, ordersInProgress, capacityPolicy);
+        StoreStatus calculatedStatus = capacityPolicy.evaluateAutomaticStatus(this, currentTime, ordersInProgress);
 
         if (status == calculatedStatus) {
             return false;
@@ -116,17 +116,8 @@ public class Store {
         return refreshAutomaticStatus(currentTime, 0, capacityPolicy);
     }
 
-    private StoreStatus calculateAutomaticStatus(LocalTime currentTime, int ordersInProgress, StoreCapacityPolicy capacityPolicy) {
-        if (!isOpenAt(currentTime)) {
-            return StoreStatus.FECHADA;
-        }
-        if (!capacityPolicy.canAcceptOrder(this, ordersInProgress)) {
-            return StoreStatus.PAUSADA;
-        }
-        return StoreStatus.ABERTA;
-    }
-
-    private boolean isOpenAt(LocalTime currentTime) {
+    public boolean isOpenAt(LocalTime currentTime) {
+        Objects.requireNonNull(currentTime, "Current time is required");
         if (openingTime.equals(closingTime)) {
             return true;
         }

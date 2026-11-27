@@ -92,10 +92,15 @@ class StoreServiceTest {
         }
     }
 
-    private static class FakeStoreCapacityPolicy implements StoreCapacityPolicy {
+    private static class FakeStoreCapacityPolicy extends StoreCapacityPolicy {
         @Override
-        public boolean canAcceptOrder(Store store, int currentOrdersInProgress) {
-            return !store.isAutomaticPause() || currentOrdersInProgress < store.getMaxOrdersInProgress();
+        protected int calculateCurrentWorkload(int currentOrdersInProgress) {
+            return currentOrdersInProgress;
+        }
+
+        @Override
+        protected int calculateEffectiveCapacity(Store store, LocalTime currentTime) {
+            return store.getMaxOrdersInProgress();
         }
     }
 }
