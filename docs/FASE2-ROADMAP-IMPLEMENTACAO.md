@@ -77,13 +77,13 @@ Formalizar a estrutura nos diagramas de classes por módulo (`stock`, `sales`, `
 - [x] **Passo 1.1:** Mapear nos diagramas UML os pacotes do **Núcleo do Framework (`orderly-framework`)**:
   - Entidades fixas: `Product`, `StockItem`, `StockLot`, `StockMovement`, `Sale`, `Store`.
   - Serviços de fluxo fixo (*Template Methods*): `StockItemService`, `SaleService`, `CheckoutService`, `SaleStatusService`, `RecipeConsumptionService`, `DailyInsightsService`, `StoreService`.
-- [x] **Passo 1.2:** Mapear as **Interfaces dos Hot Spots** respeitando o escopo de domínio de cada módulo (sem acoplamento cruzado entre pacotes):
-  - `stock.domain.LotAllocationStrategy` (estratégia exclusiva de seleção/alocação de lotes no estoque).
-  - `sales.domain.SaleConsumptionStrategy` (política de cancelamento por status, estorno de insumos ao estoque e fator de perda técnica na produção).
-  - `sales.domain.OrderPricingStrategy` (formação do preço total do pedido e cálculo de frete).
-  - `insights.domain.DemandForecastStrategy` & `insights.domain.CriticalLotActionStrategy` (previsão de demanda e avaliação de lotes críticos).
-  - `store.domain.StoreCapacityPolicy` (regras de capacidade operacional e pausa automática da loja).
-- [x] **Passo 1.3:** Mapear a especialização dos Hot Spots nas **3 instâncias** (implementações de interface com nomes claros para a banca).
+- [x] **Passo 1.2:** Mapear os **Hot Spots** respeitando o escopo de domínio de cada módulo (sem acoplamento cruzado entre pacotes), combinando *Strategy* (Black-box) e *Template Method* (White-box):
+  - `stock.domain.LotAllocationStrategy` (interface *Strategy* exclusiva de seleção/alocação de lotes no estoque).
+  - `sales.domain.SaleConsumptionStrategy` (interface *Strategy* para política de cancelamento por status, estorno de insumos ao estoque e fator de perda técnica na produção).
+  - `sales.domain.OrderPricingStrategy` (interface *Strategy* para formação do preço total do pedido e cálculo de frete).
+  - `insights.domain.DemandForecastStrategy` & `insights.domain.CriticalLotActionStrategy` (interfaces *Strategy* para previsão de demanda e avaliação de lotes críticos).
+  - `store.domain.StoreCapacityPolicy` (**classe abstrata com *Template Method*** para o fluxo invariante de avaliação de abertura, fechamento e pausa automática da loja).
+- [x] **Passo 1.3:** Mapear a especialização dos Hot Spots nas **3 instâncias** (implementações de interfaces *Strategy* e subclasses do *Template Method* com nomes claros para a banca).
 
 ---
 
@@ -186,20 +186,31 @@ Extrair as regras de negócio engessadas da Fase 1 para interfaces polimórficas
 - [x] Refatorar `DailyInsightsService` para orquestrar o fluxo (*Template Method*): consultar o histórico usando a janela da `DemandForecastStrategy`, executar `demandForecastStrategy.forecast(...)`, calcular sugestões de compra e estoque crítico, e delegar a análise de lotes para `criticalLotActionStrategy.evaluate(...)`.
 - [x] Mover `DemandForecastCalculator` (média por dia da semana) e `ExpiryPromotionCalculator` (sugestão de promoção de vencimento) para `instances/instance-burguer` como `BurgerDemandForecastStrategy` e `BurgerCriticalLotActionStrategy`.
 
-#### 🔥 Hot Spot 4: Capacidade Produtiva e Aceite Operacional (`store`)
+#### 🔥 Hot Spot 4: Capacidade Produtiva e Aceite Operacional (`store`) — Padrão *Template Method*
 
-> **Atenção Arquitetural (Desacoplamento `store` $\leftrightarrow$ `sales`):**  
-> 1. No roadmap antigo, `StoreCapacityPolicy.canAcceptOrder` recebia `CreateSaleInput` (que pertence a `sales.application.input`) e dizia para alterar `SaleService.ensureStoreIsAvailable`. Isso acoplaria `store` a `sales` e duplicaria a responsabilidade que já existe na porta `StoreAvailability` (implementada por `JpaStoreAvailability` no módulo `store`).
-> 2. No código atual, tanto `StoreService` quanto `JpaStoreAvailability` chamam `store.refreshAutomaticStatus(currentTime, ordersInProgress)`, que internamente decide se a loja continua `ABERTA` ou vai para `PAUSADA`.
-> 3. Portanto, `StoreCapacityPolicy` deve viver 100% dentro de `bti.pds.dinner.store.domain`, sem importar nada de `sales`, sendo passada para `store.refreshAutomaticStatus(currentTime, ordersInProgress, storeCapacityPolicy)`!
+> **Decisão Arquitetural (*Template Method* vs. *Strategy* + Desacoplamento `store` $\leftrightarrow$ `sales`):**  
+> 1. Diferente de `stock` e `insights` (onde a natureza dos algoritmos muda radicalmente), o fluxo de decisão para definir se a loja está `FECHADA`, `PAUSADA` ou `ABERTA` compartilha o **mesmo esqueleto invariante** nas 3 instâncias *Make-to-Order*: *(1) janela base de funcionamento (`isOpenAt`) $\rightarrow$ (2) pré-requisitos operacionais/regulatórios do turno (hook) $\rightarrow$ (3) verificação da flag `automaticPause` $\rightarrow$ (4) comparação `cargaAtual >= capacidadeEfetiva`*. Por isso, `StoreCapacityPolicy` é modelada como uma **`abstract class` com *Template Method*** (`evaluateAutomaticStatus`), caracterizando o Orderly como um **Framework *Gray-Box***.
+> 2. Além disso, `StoreCapacityPolicy` vive 100% dentro de `bti.pds.dinner.store.domain`, sem importar DTOs ou classes de `sales`, sendo passada para `store.refreshAutomaticStatus(currentTime, ordersInProgress, storeCapacityPolicy)` tanto por `StoreService` quanto por `JpaStoreAvailability`.
 
-- [x] Criar a interface de domínio `StoreCapacityPolicy` em `bti.pds.dinner.store.domain`:
+- [x] Criar a classe abstrata de domínio `StoreCapacityPolicy` em `bti.pds.dinner.store.domain`:
   ```java
-  public interface StoreCapacityPolicy {
-      boolean canAcceptOrder(Store store, int currentOrdersInProgress);
+  public abstract class StoreCapacityPolicy {
+      public final StoreStatus evaluateAutomaticStatus(
+              Store store,
+              LocalTime currentTime,
+              int currentOrdersInProgress
+      ) { ... }
+
+      protected boolean meetsOperationalRequirements(Store store, LocalTime currentTime) {
+          return true;
+      }
+
+      protected abstract int calculateCurrentWorkload(int currentOrdersInProgress);
+
+      protected abstract int calculateEffectiveCapacity(Store store, LocalTime currentTime);
   }
   ```
-- [x] Refatorar `Store.refreshAutomaticStatus` para receber `StoreCapacityPolicy` por parâmetro (mesmo padrão usado em `Sale.cancel` e `Sale.createNew`), pausando a loja (`StoreStatus.PAUSADA`) quando `!capacityPolicy.canAcceptOrder(this, ordersInProgress)`.
+- [x] Refatorar `Store.refreshAutomaticStatus` para delegar o cálculo automático de status ao método template `capacityPolicy.evaluateAutomaticStatus(this, currentTime, ordersInProgress)`, preservando a prioridade de `manualStatus` na entidade `Store`.
 - [x] Injetar `StoreCapacityPolicy` em `StoreService` e `JpaStoreAvailability` para repassá-la ao método `store.refreshAutomaticStatus(...)`.
 
 ---
@@ -220,7 +231,7 @@ Adaptar o sistema atual da Fase 1 para se comportar como a primeira aplicação 
   - [x] `BurgerPricingStrategy` (`sales.domain`): preço de cardápio + tabela de entrega por bairros locais de Natal.
   - [x] `BurgerDemandForecastStrategy` (`insights.domain`): algoritmo `WEEKDAY_AVERAGE` (média das últimas 8 semanas do mesmo dia da semana).
   - [x] `BurgerCriticalLotActionStrategy` (`insights.domain`): sugere promoções no cardápio para ingredientes vencendo em até 3 dias.
-  - [x] `BurgerCapacityPolicy` (`store.domain`): pausa a loja se `automaticPause` estiver ativo e `currentOrdersInProgress >= maxOrdersInProgress`.
+  - [x] `BurgerCapacityPolicy` (`store.domain`): estende `StoreCapacityPolicy` mantendo o *hook* padrão (`true`), carga `1:1` por pedido na chapa e capacidade efetiva direta (`maxOrdersInProgress`).
 - [ ] **Passo 4.3 — Validar com Seed da Hamburgueria:**
   - Rodar aplicação na porta `8080` e aplicar o seed de demonstração (`scripts/seed-insights-demo.sql`).
   - Executar testes ponta a ponta: fluxo de venda $\rightarrow$ dedução de lotes FEFO $\rightarrow$ painel de insights diário.
@@ -244,7 +255,7 @@ Com o framework validado na Hamburgueria, a implementação das outras duas apli
   - `PharmaPricingStrategy` (`sales.domain`): custo dos itens + taxa técnica de manipulação/encapsulamento + frete especial térmico.
   - `PharmaDemandForecastStrategy` (`insights.domain`): **Média Móvel Contínua (últimos 30 dias)**.
   - `PharmaQuarantineActionStrategy` (`insights.domain`): lotes próximos do vencimento geram **Alerta de Quarentena e Descarte Sanitário** (sem sugerir promoção de medicamentos).
-  - `PharmaCapacityPolicy` (`store.domain`): valida limite operacional simultâneo da bancada laboratorial.
+  - `PharmaCapacityPolicy` (`store.domain`): estende `StoreCapacityPolicy`, sobrescrevendo o *hook* `meetsOperationalRequirements` para exigir cobertura de horário técnico do Farmacêutico RT (fora de janela de sanitização) e aplicando margem sanitária de segurança (80%) na capacidade efetiva das cabines laboratoriais.
 - [ ] **Passo 5.3 — Seed Farmacêutico:**
   - Criar massa com *Amoxicilina, Paracetamol, Cápsulas Gelatinosas, Frascos Âmbar*.
 
@@ -259,7 +270,7 @@ Com o framework validado na Hamburgueria, a implementação das outras duas apli
   - `PcBuilderPricingStrategy` (`sales.domain`): soma das peças + taxa de mão de obra de montagem e *stress test* + seguro de frete `ad valorem` (1,5% sobre o valor da máquina).
   - `PcBuilderDemandForecastStrategy` (`insights.domain`): projeção baseada em *Lead Time* de reposição.
   - `PcBuilderBundleActionStrategy` (`insights.domain`): análise de *Aging Stock* (> 90 dias parado) sugerindo **Kits Promocionais / Bundles de Upgrade**.
-  - `PcBuilderCapacityPolicy` (`store.domain`): controle por limite de máquinas simultâneas nas bancadas técnicas.
+  - `PcBuilderCapacityPolicy` (`store.domain`): estende `StoreCapacityPolicy`, ponderando a carga atual em horas-homem por máquina (montagem física + *stress test*) frente à capacidade efetiva das bancadas técnicas no turno.
 - [ ] **Passo 6.3 — Seed de Informática:**
   - Criar massa com *CPUs Ryzen/Intel, GPUs RTX, Memórias DDR5, Fontes 750W*.
 
