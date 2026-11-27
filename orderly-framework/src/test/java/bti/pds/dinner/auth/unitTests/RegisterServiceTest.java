@@ -8,7 +8,7 @@ import bti.pds.dinner.auth.domain.*;
 import bti.pds.dinner.auth.domain.event.OnUserRegisteredEvent;
 import bti.pds.dinner.auth.domain.exception.EmailNotValidException;
 import bti.pds.dinner.auth.domain.exception.RoleNotFoundException;
-import bti.pds.dinner.auth.domain.exception.UserNotFoundException;
+import bti.pds.dinner.common.exception.DataIntegrityException;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -127,7 +127,7 @@ public class RegisterServiceTest {
         when(accountVerificationService.verifyToken(token)).thenReturn(UUID.randomUUID());
         when(userRepository.findById(any(UserId.class))).thenReturn(Optional.empty());
 
-        Assertions.assertThrows(UserNotFoundException.class, () -> registerService.verifyToken(token));
+        Assertions.assertThrows(DataIntegrityException.class, () -> registerService.verifyToken(token));
 
         verify(userRepository, times(1)).findById(any(UserId.class));
         verify(accountVerificationService, times(1)).verifyToken(token);
