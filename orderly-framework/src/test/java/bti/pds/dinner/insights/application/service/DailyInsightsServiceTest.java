@@ -77,6 +77,15 @@ class DailyInsightsServiceTest {
                     }
                 },
                 new FakeDemandForecastStrategy(15, 28),
+                (_, _, _, _, _) -> List.of(
+                        new PromotionSuggestion(
+                                10L,
+                                42L,
+                                LocalDate.of(2026, 4, 2),
+                                8,
+                                List.of(new SuggestedProduct(1L, "Product A", 15))
+                        )
+                ),
                 CLOCK,
                 4,
                 3,
@@ -119,6 +128,7 @@ class DailyInsightsServiceTest {
                     }
                 },
                 new FakeDemandForecastStrategy(12, 30),
+                (_, _, _, _, _) -> List.of(),
                 CLOCK,
                 4,
                 3,
@@ -155,6 +165,7 @@ class DailyInsightsServiceTest {
                     }
                 },
                 new FakeDemandForecastStrategy(10, 28),
+                (_, _, _, _, _) -> List.of(),
                 CLOCK,
                 4,
                 3,
