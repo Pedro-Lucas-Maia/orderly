@@ -3,20 +3,18 @@ package bti.pds.dinner.store.domain;
 import org.jspecify.annotations.NonNull;
 import org.springframework.stereotype.Component;
 
-import java.util.Objects;
+import java.time.LocalTime;
 
 @Component
-public class BurgerCapacityPolicy implements StoreCapacityPolicy {
+public class BurgerCapacityPolicy extends StoreCapacityPolicy {
 
     @Override
-    public boolean canAcceptOrder(@NonNull Store store, int currentOrdersInProgress) {
-        Objects.requireNonNull(store, "Store is required");
-        if (currentOrdersInProgress < 0) {
-            throw new IllegalArgumentException("Current orders in progress cannot be negative");
-        }
-        if (store.isAutomaticPause() && currentOrdersInProgress >= store.getMaxOrdersInProgress()) {
-            return false;
-        }
-        return true;
+    protected int calculateCurrentWorkload(int currentOrdersInProgress) {
+        return currentOrdersInProgress;
+    }
+
+    @Override
+    protected int calculateEffectiveCapacity(@NonNull Store store, @NonNull LocalTime currentTime) {
+        return store.getMaxOrdersInProgress();
     }
 }
