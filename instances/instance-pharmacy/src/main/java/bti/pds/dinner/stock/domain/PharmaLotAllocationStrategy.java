@@ -10,13 +10,13 @@ import java.util.List;
 import java.util.Objects;
 
 @Component
-public class PharmacyLotAllocationStrategy implements LotAllocationStrategy {
+public class PharmaLotAllocationStrategy implements LotAllocationStrategy {
 
     static final int TREATMENT_MARGIN_DAYS = 30;
 
     private final Clock clock;
 
-    public PharmacyLotAllocationStrategy(Clock clock) {
+    public PharmaLotAllocationStrategy(Clock clock) {
         this.clock = Objects.requireNonNull(clock, "Clock is required");
     }
 

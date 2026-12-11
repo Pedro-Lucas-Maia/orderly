@@ -7,14 +7,14 @@ import java.time.LocalTime;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-class PharmacyCapacityPolicyTest {
+class PharmaCapacityPolicyTest {
 
     private static final LocalTime VALID_TIME = LocalTime.of(10, 0);
     private static final LocalTime SANITIZATION_TIME = LocalTime.of(12, 30);
     private static final LocalTime AFTER_PHARMACIST_SHIFT = LocalTime.of(20, 30);
     private static final LocalTime CLOSED_TIME = LocalTime.of(7, 0);
 
-    private final PharmacyCapacityPolicy policy = new PharmacyCapacityPolicy();
+    private final PharmaCapacityPolicy policy = new PharmaCapacityPolicy();
 
     @Test
     void throwsException_whenStoreIsNull() {

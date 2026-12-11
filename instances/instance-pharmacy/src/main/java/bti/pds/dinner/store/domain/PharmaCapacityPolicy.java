@@ -6,7 +6,7 @@ import org.springframework.stereotype.Component;
 import java.time.LocalTime;
 
 @Component
-public class PharmacyCapacityPolicy extends StoreCapacityPolicy {
+public class PharmaCapacityPolicy extends StoreCapacityPolicy {
     // Esses horários foram escolhidos somente por exemplo mesmo, talvez fique até melhor
     // colocá-los como configuráveis em outro lugar
 

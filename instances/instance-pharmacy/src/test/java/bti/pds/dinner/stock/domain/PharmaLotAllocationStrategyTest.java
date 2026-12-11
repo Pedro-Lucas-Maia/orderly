@@ -13,13 +13,13 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-class PharmacyLotAllocationStrategyTest {
+class PharmaLotAllocationStrategyTest {
 
     private static final Clock FIXED_CLOCK =
             Clock.fixed(Instant.parse("2026-03-01T12:00:00Z"), ZoneOffset.UTC);
     private static final LocalDate TODAY = LocalDate.of(2026, 3, 1);
 
-    private final PharmacyLotAllocationStrategy strategy = new PharmacyLotAllocationStrategy(FIXED_CLOCK);
+    private final PharmaLotAllocationStrategy strategy = new PharmaLotAllocationStrategy(FIXED_CLOCK);
 
     @Test
     void allocatesEarliestEligibleLotFollowingFefo() {
