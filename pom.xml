@@ -17,6 +17,7 @@
     <modules>
         <module>orderly-framework</module>
         <module>instances/instance-burguer</module>
+        <module>instances/instance-pharmacy</module>
     </modules>
     <url/>
     <licenses>
