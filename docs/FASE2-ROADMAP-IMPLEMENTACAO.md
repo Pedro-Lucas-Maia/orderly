@@ -243,7 +243,7 @@ Adaptar o sistema atual da Fase 1 para se comportar como a primeira aplicação 
 Com o framework validado na Hamburgueria, a implementação das outras duas aplicações consiste em criar os módulos e escrever as classes dos Hot Spots e seus respectivos seeds.
 
 #### Aplicação 2: Farmácia de Manipulação (`instances/instance-pharma`)
-- [ ] **Passo 5.1 — Configuração do Módulo:**
+- [x] **Passo 5.1 — Configuração do Módulo:**
   - `application.properties`: `server.port=8081` | `jdbc:postgresql://localhost:5432/orderly_pharma`.
 - [ ] **Passo 5.2 — Implementação dos Hot Spots Farmacêuticos:**
   - `PharmaLotAllocationStrategy` (`stock.domain`):
