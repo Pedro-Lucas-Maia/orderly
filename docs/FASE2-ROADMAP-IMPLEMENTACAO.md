@@ -245,7 +245,7 @@ Com o framework validado na Hamburgueria, a implementação das outras duas apli
 #### Aplicação 2: Farmácia de Manipulação (`instances/instance-pharma`)
 - [x] **Passo 5.1 — Configuração do Módulo:**
   - `application.properties`: `server.port=8081` | `jdbc:postgresql://localhost:5432/orderly_pharma`.
-- [ ] **Passo 5.2 — Implementação dos Hot Spots Farmacêuticos:**
+- [x] **Passo 5.2 — Implementação dos Hot Spots Farmacêuticos:**
   - `PharmaLotAllocationStrategy` (`stock.domain`):
     - **FEFO com Margem de Tratamento:** só aceita lote com validade maior que `hoje + 30 dias`.
     - **Lote Único:** bloqueia alocação se o insumo tiver que ser dividido entre lotes diferentes (rastreabilidade sanitária ANVISA).
@@ -256,7 +256,7 @@ Com o framework validado na Hamburgueria, a implementação das outras duas apli
   - `PharmaDemandForecastStrategy` (`insights.domain`): **Média Móvel Contínua (últimos 30 dias)**.
   - `PharmaQuarantineActionStrategy` (`insights.domain`): lotes próximos do vencimento geram **Alerta de Quarentena e Descarte Sanitário** (sem sugerir promoção de medicamentos).
   - `PharmaCapacityPolicy` (`store.domain`): estende `StoreCapacityPolicy`, sobrescrevendo o *hook* `meetsOperationalRequirements` para exigir cobertura de horário técnico do Farmacêutico RT (fora de janela de sanitização) e aplicando margem sanitária de segurança (80%) na capacidade efetiva das cabines laboratoriais.
-- [ ] **Passo 5.3 — Seed Farmacêutico:**
+- [x] **Passo 5.3 — Seed Farmacêutico:**
   - Criar massa com *Amoxicilina, Paracetamol, Cápsulas Gelatinosas, Frascos Âmbar*.
 
 #### Aplicação 3: Loja de Montagem de PCs (`instances/instance-pcbuilder`)
