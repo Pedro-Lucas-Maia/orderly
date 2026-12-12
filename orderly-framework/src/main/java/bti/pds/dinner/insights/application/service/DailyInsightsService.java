@@ -142,6 +142,15 @@ public class DailyInsightsService {
                 ))
                 .toList();
 
+        List<DailyInsightsOutput.QuarantineAlert> quarantineAlerts = actions.stream()
+                .filter(QuarantineAlert.class::isInstance)
+                .map(QuarantineAlert.class::cast)
+                .map(row -> new DailyInsightsOutput.QuarantineAlert(
+                        row.stockItemId(), row.lotId(), row.expiresAt(), row.quantity(),
+                        row.alreadyExpired(), row.sanitaryGuidance()
+                ))
+                .toList();
+
         return new DailyInsightsOutput(
                 storeId,
                 storeName,
@@ -169,7 +178,8 @@ public class DailyInsightsService {
                         row.minimumStock(), row.affectedProductIds()
                 )).toList(),
                 expiringLots,
-                promotionSuggestions
+                promotionSuggestions,
+                quarantineAlerts
         );
     }
 

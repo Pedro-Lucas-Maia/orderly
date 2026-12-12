@@ -19,7 +19,8 @@ public record DailyInsightsOutput(
         List<PurchaseSuggestion> purchaseSuggestions,
         List<CriticalStock> criticalStock,
         List<ExpiringLot> expiringLots,
-        List<PromotionSuggestion> promotionSuggestions
+        List<PromotionSuggestion> promotionSuggestions,
+        List<QuarantineAlert> quarantineAlerts
 ) {
     public record Assumptions(
             String stockScope,
@@ -87,6 +88,16 @@ public record DailyInsightsOutput(
             Long productId,
             String productName,
             int predictedQuantityToday
+    ) {
+    }
+
+    public record QuarantineAlert(
+            Long stockItemId,
+            Long lotId,
+            LocalDate expiresAt,
+            int quantity,
+            boolean alreadyExpired,
+            String sanitaryGuidance
     ) {
     }
 }
