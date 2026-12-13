@@ -40,6 +40,7 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -68,7 +69,6 @@ class StockItemServiceLotTest {
                 allocationStrategy,
                 CLOCK,
                 365,
-                7,
                 90
         );
     }
@@ -79,7 +79,7 @@ class StockItemServiceLotTest {
         lots.save(lot(1L, 1L, 10, LocalDate.of(2026, 4, 1)));
         lots.save(lot(2L, 1L, 5, LocalDate.of(2026, 5, 1)));
 
-        service.deductStock(1L, 8, "Order #1");
+        service.deductStock(1L, 8, "Order #1", null);
 
         assertEquals(7, items.findById(new StockItemId(1L)).orElseThrow().getCurrentQuantity());
         List<StockLot> remaining = lots.findByStockItemId(new StockItemId(1L));
@@ -96,7 +96,7 @@ class StockItemServiceLotTest {
         lots.save(lot(1L, 1L, 10, LocalDate.of(2026, 4, 1)));
         lots.save(lot(2L, 1L, 50, LocalDate.of(2026, 5, 1)));
 
-        service.deductStock(1L, 30, "Order #2");
+        service.deductStock(1L, 30, "Order #2", null);
 
         assertEquals(30, items.findById(new StockItemId(1L)).orElseThrow().getCurrentQuantity());
         List<StockLot> remaining = lots.findByStockItemId(new StockItemId(1L));
@@ -113,7 +113,7 @@ class StockItemServiceLotTest {
         items.save(item(1L, 4));
         lots.save(lot(1L, 1L, 4, LocalDate.of(2026, 4, 1)));
 
-        assertThrows(InsufficientStockException.class, () -> service.deductStock(1L, 5, "Order #3"));
+        assertThrows(InsufficientStockException.class, () -> service.deductStock(1L, 5, "Order #3", null));
 
         assertEquals(4, items.findById(new StockItemId(1L)).orElseThrow().getCurrentQuantity());
         assertEquals(4, lots.findByStockItemId(new StockItemId(1L)).getFirst().getQuantity());
@@ -147,13 +147,72 @@ class StockItemServiceLotTest {
     }
 
     @Test
-    void addStockCreatesReversalLot() {
+    void fullyConsumedLotIsKeptButHiddenFromListing() {
+        items.save(item(1L, 10));
+        lots.save(lot(1L, 1L, 10, LocalDate.of(2026, 4, 1)));
+
+        service.deductStock(1L, 10, "Order #4", "sale-4");
+
+        StockLot kept = lots.findById(new StockLotId(1L)).orElseThrow();
+        assertEquals(0, kept.getQuantity());
+        assertTrue(service.listLots(1L).isEmpty());
+    }
+
+    @Test
+    void restoreByReferenceReturnsQuantityToOriginalLots() {
+        items.save(item(1L, 15));
+        LocalDate expiryA = LocalDate.of(2026, 4, 1);
+        LocalDate expiryB = LocalDate.of(2026, 5, 1);
+        lots.save(lot(1L, 1L, 10, expiryA));
+        lots.save(lot(2L, 1L, 5, expiryB));
+
+        service.deductStock(1L, 12, "Order #5", "sale-1");
+        assertEquals(3, items.findById(new StockItemId(1L)).orElseThrow().getCurrentQuantity());
+        assertEquals(0, lots.findById(new StockLotId(1L)).orElseThrow().getQuantity());
+
+        service.restoreStockByReference("sale-1", "Cancel sale-1");
+
+        assertEquals(15, items.findById(new StockItemId(1L)).orElseThrow().getCurrentQuantity());
+        StockLot first = lots.findById(new StockLotId(1L)).orElseThrow();
+        StockLot second = lots.findById(new StockLotId(2L)).orElseThrow();
+        assertEquals(10, first.getQuantity());
+        assertEquals(5, second.getQuantity());
+        assertEquals(expiryA, first.getExpiresAt());
+        assertEquals(expiryB, second.getExpiresAt());
+        assertEquals(LocalDate.of(2026, 3, 1).atStartOfDay(), first.getReceivedAt());
+    }
+
+    @Test
+    void restoreByReferenceCannotBeRepeatedOrUsedWithUnknownReference() {
+        items.save(item(1L, 10));
+        lots.save(lot(1L, 1L, 10, LocalDate.of(2026, 4, 1)));
+        service.deductStock(1L, 4, "Order #6", "sale-1");
+        service.restoreStockByReference("sale-1", "Cancel");
+
+        assertThrows(IllegalStateException.class, () -> service.restoreStockByReference("sale-1", "Cancel again"));
+        assertThrows(IllegalStateException.class, () -> service.restoreStockByReference("unknown", "Cancel"));
+    }
+
+    @Test
+    void entradaWithoutExpiryIsAcceptedWhenStrategyDoesNotRequireIt() {
+        allocationStrategy.requiresExpiry = false;
         items.save(item(1L, 0));
 
-        service.addStock(1L, 6, "Cancel order #abc");
+        service.registerMovement(1L, new RegisterMovementInput(MovementType.ENTRADA, 3, "Restock", null));
 
-        assertEquals(6, items.findById(new StockItemId(1L)).orElseThrow().getCurrentQuantity());
-        assertEquals(LocalDate.of(2026, 4, 7), lots.findByStockItemId(new StockItemId(1L)).getFirst().getExpiresAt());
+        List<StockLotOutput> listed = service.listLots(1L);
+        assertEquals(1, listed.size());
+        assertNull(listed.getFirst().expiresAt());
+        assertNull(listed.getFirst().daysUntilExpiry());
+    }
+
+    @Test
+    void entradaWithoutExpiryFailsWhenStrategyRequiresIt() {
+        allocationStrategy.requiresExpiry = true;
+        items.save(item(1L, 0));
+
+        assertThrows(MissingLotExpiryException.class, () -> service.registerMovement(
+                1L, new RegisterMovementInput(MovementType.ENTRADA, 3, "Restock", null)));
     }
 
     private static StockItem item(Long id, int quantity) {
@@ -182,8 +241,15 @@ class StockItemServiceLotTest {
     }
 
     private static final class FakeLotAllocationStrategy implements LotAllocationStrategy {
+        private boolean requiresExpiry = true;
+
         @Override
-        public List<LotAllocation> allocate(List<StockLot> availableLots, int requiredQuantity) {
+        public boolean requiresExpiryDate() {
+            return requiresExpiry;
+        }
+
+        @Override
+        public List<LotAllocation> allocate(List<StockLot> availableLots, int requiredQuantity, LocalDate referenceDate) {
             int remaining = requiredQuantity;
             List<LotAllocation> allocations = new ArrayList<>();
             for (StockLot lot : availableLots) {
@@ -283,6 +349,11 @@ class StockItemServiceLotTest {
         }
 
         @Override
+        public Optional<StockLot> findByIdForUpdate(StockLotId id) {
+            return findById(id);
+        }
+
+        @Override
         public List<StockLot> findByStockItemIdForUpdate(StockItemId stockItemId) {
             return findByStockItemId(stockItemId);
         }
@@ -291,17 +362,16 @@ class StockItemServiceLotTest {
         public List<StockLot> findByStockItemId(StockItemId stockItemId) {
             return store.values().stream()
                     .filter(lot -> lot.getStockItemId().value().equals(stockItemId.value()))
+                    .filter(lot -> lot.getQuantity() > 0)
+                    .sorted(java.util.Comparator.comparing(StockLot::getExpiresAt,
+                            java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder()))
+                            .thenComparing(lot -> lot.getId().value()))
                     .toList();
         }
 
         @Override
         public List<StockLot> findAll() {
             return List.copyOf(store.values());
-        }
-
-        @Override
-        public void delete(StockLot stockLot) {
-            store.remove(stockLot.getId().value());
         }
     }
 
@@ -327,6 +397,18 @@ class StockItemServiceLotTest {
         @Override
         public List<StockMovement> findAll() {
             return List.copyOf(saved);
+        }
+
+        @Override
+        public List<StockMovement> findByReferenceIdAndType(String referenceId, MovementType type) {
+            return saved.stream()
+                    .filter(m -> referenceId.equals(m.getReferenceId()) && m.getType() == type)
+                    .toList();
+        }
+
+        @Override
+        public boolean existsByReferenceIdAndType(String referenceId, MovementType type) {
+            return !findByReferenceIdAndType(referenceId, type).isEmpty();
         }
     }
 

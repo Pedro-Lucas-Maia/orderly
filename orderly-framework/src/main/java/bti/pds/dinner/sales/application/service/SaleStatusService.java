@@ -10,8 +10,6 @@ import org.jspecify.annotations.NonNull;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -19,14 +17,12 @@ import java.util.UUID;
 public class SaleStatusService {
     private final StockRepository stockRepository;
     private final SaleRepository saleRepository;
-    private final RecipeConsumptionService recipeConsumptionService;
     private final SaleConsumptionStrategy saleConsumptionStrategy;
 
     public SaleStatusService(StockRepository stockRepository, SaleRepository saleRepository,
-                             RecipeConsumptionService recipeConsumptionService, SaleConsumptionStrategy saleConsumptionStrategy) {
+                             SaleConsumptionStrategy saleConsumptionStrategy) {
         this.stockRepository = stockRepository;
         this.saleRepository = saleRepository;
-        this.recipeConsumptionService = recipeConsumptionService;
         this.saleConsumptionStrategy = saleConsumptionStrategy;
     }
 
@@ -76,8 +72,7 @@ public class SaleStatusService {
         sale.cancel(saleConsumptionStrategy);
         boolean shouldRestore = saleConsumptionStrategy.shouldRestoreOnCancellation(statusBeforeCancel);
         if (shouldRestore) {
-            Map<Long, Integer> totalToReturn = calculateConsumptionFromSale(sale);
-            restoreStock(totalToReturn, "Cancel sale #" + saleIdStr);
+            stockRepository.restoreSaleStock(sale.getId().uuid().toString(), "Cancel sale #" + saleIdStr);
         }
 
         saleRepository.save(sale);
@@ -91,24 +86,10 @@ public class SaleStatusService {
         }
     }
 
-    private void restoreStock(@NonNull Map<Long, Integer> totalToReturn, String reason) {
-        for (Map.Entry<Long, Integer> entry : totalToReturn.entrySet()) {
-            stockRepository.addStock(entry.getKey(), entry.getValue(), reason);
-        }
-    }
-
     private @NonNull Sale findSale(String saleIdStr) {
         SaleId saleId = new SaleId(UUID.fromString(saleIdStr));
 
         return saleRepository.findById(saleId)
                 .orElseThrow(() -> new SaleNotFoundException("Sale not found: " + saleIdStr));
-    }
-
-    private @NonNull Map<Long, Integer> calculateConsumptionFromSale(@NonNull Sale sale) {
-        Map<Long, Integer> totalConsumption = new HashMap<>();
-        for (SaleItem item : sale.getItems()) {
-            recipeConsumptionService.accumulateConsumption(totalConsumption, item.getProductId(), item.getQuantity());
-        }
-        return totalConsumption;
     }
 }

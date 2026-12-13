@@ -19,6 +19,7 @@ import bti.pds.dinner.stock.domain.StockItemId;
 import bti.pds.dinner.stock.domain.StockLotId;
 import bti.pds.dinner.stock.domain.StockMovement;
 import bti.pds.dinner.stock.domain.StockMovementId;
+import org.jspecify.annotations.Nullable;
 
 import java.time.LocalDateTime;
 
@@ -49,6 +50,9 @@ public class StockMovementEntity {
     @Column(name = "lot_id")
     private Long lotId;
 
+    @Column(name = "reference_id")
+    private String referenceId;
+
     public static StockMovementEntity from(@NonNull StockMovement stockMovement) {
         return StockMovementEntity.builder()
                 .id(stockMovement.getId() != null ? stockMovement.getId().value() : null)
@@ -58,6 +62,7 @@ public class StockMovementEntity {
                 .occurredAt(stockMovement.getOccurredAt())
                 .reason(stockMovement.getReason())
                 .lotId(stockMovement.getLotId() != null ? stockMovement.getLotId().value() : null)
+                .referenceId(stockMovement.getReferenceId())
                 .build();
     }
 
@@ -70,6 +75,7 @@ public class StockMovementEntity {
                 .occurredAt(entity.getOccurredAt())
                 .reason(entity.getReason())
                 .lotId(entity.getLotId() != null ? new StockLotId(entity.getLotId()) : null)
+                .referenceId(entity.getReferenceId())
                 .build();
     }
 }

@@ -32,7 +32,7 @@ class SaleServiceTest {
 
         RecipeConsumptionService recipeConsumptionService = new RecipeConsumptionService(products, consumptionStrategy);
         SaleService service = new SaleService(sales, products, stock, () -> true, recipeConsumptionService, pricingStrategy);
-        SaleStatusService statusService = new SaleStatusService(stock, sales, recipeConsumptionService, consumptionStrategy);
+        SaleStatusService statusService = new SaleStatusService(stock, sales, consumptionStrategy);
 
         SaleOutput createdSale = service.createSale(new CreateSaleInput(
                 "Priority order",
@@ -97,7 +97,7 @@ class SaleServiceTest {
     void cancellationRestoresAllStockComponentsWhenPolicyAllowsRestore() {
         FakeProductRepository products = new FakeProductRepository();
         products.recipes.put(1L, List.of(new RecipeItem(10L, 2)));
-        FakeStockRepository stock = new FakeStockRepository(Map.of(10L, 0));
+        FakeStockRepository stock = new FakeStockRepository(Map.of(10L, 6));
         FakeSaleRepository sales = new FakeSaleRepository();
         FakeOrderPricingStrategy pricingStrategy = new FakeOrderPricingStrategy(new BigDecimal("5.00"));
         FakeSaleConsumptionStrategy consumptionStrategy = new FakeSaleConsumptionStrategy(true, true, 0.0);
@@ -118,9 +118,10 @@ class SaleServiceTest {
         );
         sale.confirm();
         sales.saved = sale;
+        stock.deductStock(10L, 6, "Sale", sale.getId().uuid().toString());
+        assertEquals(0, stock.balances.get(10L));
 
-        RecipeConsumptionService recipeConsumptionService = new RecipeConsumptionService(products, consumptionStrategy);
-        SaleStatusService statusService = new SaleStatusService(stock, sales, recipeConsumptionService, consumptionStrategy);
+        SaleStatusService statusService = new SaleStatusService(stock, sales, consumptionStrategy);
 
         statusService.cancelSale(sale.getId().uuid().toString());
 
@@ -155,7 +156,7 @@ class SaleServiceTest {
         sales.saved = sale;
 
         RecipeConsumptionService recipeConsumptionService = new RecipeConsumptionService(products, consumptionStrategy);
-        SaleStatusService statusService = new SaleStatusService(stock, sales, recipeConsumptionService, consumptionStrategy);
+        SaleStatusService statusService = new SaleStatusService(stock, sales, consumptionStrategy);
 
         statusService.cancelSale(sale.getId().uuid().toString());
 
@@ -190,7 +191,7 @@ class SaleServiceTest {
         sales.saved = sale;
 
         RecipeConsumptionService recipeConsumptionService = new RecipeConsumptionService(products, consumptionStrategy);
-        SaleStatusService statusService = new SaleStatusService(stock, sales, recipeConsumptionService, consumptionStrategy);
+        SaleStatusService statusService = new SaleStatusService(stock, sales, consumptionStrategy);
 
         assertThrows(InvalidSaleStateException.class, () -> statusService.cancelSale(sale.getId().uuid().toString()));
         assertEquals(0, stock.balances.get(10L));
@@ -287,6 +288,7 @@ class SaleServiceTest {
     private static class FakeStockRepository implements StockRepository {
         private final Map<Long, Integer> balances = new HashMap<>();
         private final List<String> deductions = new java.util.ArrayList<>();
+        private final Map<String, List<int[]>> deductionsByReference = new HashMap<>();
 
         FakeStockRepository(Map<Long, Integer> balances) {
             this.balances.putAll(balances);
@@ -298,15 +300,19 @@ class SaleServiceTest {
         }
 
         @Override
-        public void deductStock(Long stockItemId, int quantity, String reason) {
-
+        public void deductStock(Long stockItemId, int quantity, String reason, String referenceId) {
             balances.compute(stockItemId, (_, balance) -> balance - quantity);
             deductions.add(stockItemId + ":" + quantity);
+            deductionsByReference.computeIfAbsent(referenceId, _ -> new java.util.ArrayList<>())
+                    .add(new int[]{stockItemId.intValue(), quantity});
         }
 
         @Override
-        public void addStock(Long stockItemId, int quantity, String reason) {
-            balances.compute(stockItemId, (_, balance) -> balance + quantity);
+        public void restoreSaleStock(String referenceId, String reason) {
+            List<int[]> toRestore = deductionsByReference.getOrDefault(referenceId, List.of());
+            for (int[] entry : toRestore) {
+                balances.compute((long) entry[0], (_, balance) -> balance + entry[1]);
+            }
         }
     }
 

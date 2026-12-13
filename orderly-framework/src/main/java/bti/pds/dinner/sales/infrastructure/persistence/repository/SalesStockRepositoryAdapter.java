@@ -19,12 +19,12 @@ public class SalesStockRepositoryAdapter implements StockRepository {
     }
 
     @Override
-    public void deductStock(Long stockItemId, int quantity, String reason) {
-        stockItemService.deductStock(stockItemId, quantity, reason);
+    public void deductStock(Long stockItemId, int quantity, String reason, String referenceId) {
+        stockItemService.deductStock(stockItemId, quantity, reason, referenceId);
     }
 
     @Override
-    public void addStock(Long stockItemId, int quantity, String reason) {
-        stockItemService.addStock(stockItemId, quantity, reason);
+    public void restoreSaleStock(String referenceId, String reason) {
+        stockItemService.restoreStockByReference(referenceId, reason);
     }
 }

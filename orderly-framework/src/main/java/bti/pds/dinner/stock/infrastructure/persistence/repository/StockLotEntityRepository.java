@@ -9,12 +9,18 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface StockLotEntityRepository extends CrudRepository<StockLotEntity, Long> {
-    List<StockLotEntity> findByStockItemIdOrderByExpiresAtAscIdAsc(Long stockItemId);
+    @Query("select lot from StockLotEntity lot where lot.stockItemId = :stockItemId and lot.quantity > 0 order by lot.expiresAt asc nulls last, lot.id asc")
+    List<StockLotEntity> findOpenByStockItemId(@Param("stockItemId") Long stockItemId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select lot from StockLotEntity lot where lot.stockItemId = :stockItemId order by lot.expiresAt asc, lot.id asc")
+    @Query("select lot from StockLotEntity lot where lot.id = :id")
+    Optional<StockLotEntity> findByIdForUpdate(@Param("id") Long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select lot from StockLotEntity lot where lot.stockItemId = :stockItemId and lot.quantity > 0 order by lot.expiresAt asc nulls last, lot.id asc")
     List<StockLotEntity> findByStockItemIdForUpdate(@Param("stockItemId") Long stockItemId);
 }

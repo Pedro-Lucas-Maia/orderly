@@ -73,7 +73,11 @@ class DailyInsightsServiceTest {
 
                     @Override
                     public List<StockLotSnapshot> findOpenLots() {
-                        return List.of(new StockLotSnapshot(42L, 10L, 8, LocalDate.of(2026, 4, 2)));
+                        return List.of(new StockLotSnapshot(42L,
+                                10L,
+                                8,
+                                LocalDate.of(2026, 4, 2),
+                                LocalDate.of(2026, 3, 2).atStartOfDay()));
                     }
                 },
                 new FakeDemandForecastStrategy(15, 28),
