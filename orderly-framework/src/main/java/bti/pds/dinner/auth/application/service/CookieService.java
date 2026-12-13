@@ -8,21 +8,24 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class CookieService {
-    private static final String COOKIE_NAME = "token";
-    
-    @Value("${app.security.jwt.expiration-seconds:300}")
-    private int expirationTime;
-    
     private final TokenService tokenService;
+    private final String cookieName;
+    private final int expirationTime;
+    private final boolean secure;
+    private final String cookieDomain;
 
-    @Value("${app.security.cookie.secure:false}")
-    private boolean secure;
-
-    @Value("${app.security.cookie.domain:localhost}")
-    private String cookieDomain;
-
-    public CookieService(TokenService tokenService) {
+    public CookieService(
+            TokenService tokenService,
+            @Value("${app.security.cookie.name:orderly_token}") String cookieName,
+            @Value("${app.security.jwt.expiration-seconds:300}") int expirationTime,
+            @Value("${app.security.cookie.secure:false}") boolean secure,
+            @Value("${app.security.cookie.domain:localhost}") String cookieDomain
+    ) {
         this.tokenService = tokenService;
+        this.cookieName = cookieName;
+        this.expirationTime = expirationTime;
+        this.secure = secure;
+        this.cookieDomain = cookieDomain;
     }
 
     public String generateTokenCookie(String email, String userId, String role) {
@@ -36,7 +39,7 @@ public class CookieService {
     }
 
     private @NonNull ResponseCookie buildCookie(String value, int expirationTime) {
-        ResponseCookie.ResponseCookieBuilder builder = ResponseCookie.from(COOKIE_NAME, value)
+        ResponseCookie.ResponseCookieBuilder builder = ResponseCookie.from(cookieName, value)
                 .httpOnly(true)
                 .secure(secure)
                 .path("/")
