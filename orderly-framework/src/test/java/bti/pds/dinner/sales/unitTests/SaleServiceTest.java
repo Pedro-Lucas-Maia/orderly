@@ -42,6 +42,7 @@ class SaleServiceTest {
                 "123",
                 "City Center",
                 "District A",
+                "RN",
                 "00000-000"
         ));
 
@@ -61,6 +62,37 @@ class SaleServiceTest {
         assertEquals(0, stock.balances.get(11L));
         assertEquals(2, stock.deductions.size());
         assertEquals(SaleStatus.EM_PREPARO, sales.saved.getStatus());
+    }
+
+    @Test
+    void saleOutputKeepsCityNeighborhoodAndStateAndPricingReceivesAddressAndItems() {
+        FakeProductRepository products = new FakeProductRepository();
+        products.recipes.put(1L, List.of(new RecipeItem(10L, 1)));
+        FakeStockRepository stock = new FakeStockRepository(Map.of(10L, 5));
+        FakeSaleRepository sales = new FakeSaleRepository();
+        FakeOrderPricingStrategy pricingStrategy = new FakeOrderPricingStrategy(new BigDecimal("5.00"));
+        FakeSaleConsumptionStrategy consumptionStrategy = new FakeSaleConsumptionStrategy(true, true, 0.0);
+        RecipeConsumptionService recipeConsumptionService = new RecipeConsumptionService(products, consumptionStrategy);
+        SaleService service = new SaleService(sales, products, stock, () -> true, recipeConsumptionService, pricingStrategy);
+
+        SaleOutput output = service.createSale(new CreateSaleInput(
+                null,
+                List.of(new SaleItemInput(1L, 2)),
+                java.util.UUID.randomUUID(),
+                "Street A",
+                "123",
+                "City Center",
+                "District A",
+                "RN",
+                "00000-000"
+        ));
+
+        assertEquals("City Center", output.deliveryCity());
+        assertEquals("District A", output.deliveryNeighborhood());
+        assertEquals("RN", output.deliveryState());
+        assertEquals("RN", pricingStrategy.lastAddress.getState());
+        assertEquals(1, pricingStrategy.lastItems.size());
+        assertEquals(2, pricingStrategy.lastItems.getFirst().getQuantity());
     }
 
     @Test
@@ -84,6 +116,7 @@ class SaleServiceTest {
                         "123",
                         "City Center",
                         "District A",
+                        "RN",
                         "00000-000"
                 )));
 
@@ -107,6 +140,7 @@ class SaleServiceTest {
                 .number("123")
                 .city("City Center")
                 .neighborhood("District A")
+                .state("RN")
                 .zipCode("00000-000")
                 .build();
         Sale sale = Sale.createNew(
@@ -143,6 +177,7 @@ class SaleServiceTest {
                 .number("123")
                 .city("City Center")
                 .neighborhood("District A")
+                .state("RN")
                 .zipCode("00000-000")
                 .build();
         Sale sale = Sale.createNew(
@@ -178,6 +213,7 @@ class SaleServiceTest {
                 .number("123")
                 .city("City Center")
                 .neighborhood("District A")
+                .state("RN")
                 .zipCode("00000-000")
                 .build();
         Sale sale = Sale.createNew(
@@ -217,6 +253,7 @@ class SaleServiceTest {
                 "123",
                 "City Center",
                 "District A",
+                "RN",
                 "00000-000"
         )));
 
@@ -252,6 +289,8 @@ class SaleServiceTest {
 
     private static class FakeOrderPricingStrategy implements OrderPricingStrategy {
         private final BigDecimal flatDeliveryFee;
+        private Address lastAddress;
+        private List<SaleItem> lastItems;
 
         FakeOrderPricingStrategy(BigDecimal flatDeliveryFee) {
             this.flatDeliveryFee = flatDeliveryFee;
@@ -266,7 +305,9 @@ class SaleServiceTest {
         }
 
         @Override
-        public BigDecimal calculateDeliveryFee(Address address) {
+        public BigDecimal calculateDeliveryFee(Address address, List<SaleItem> items) {
+            lastAddress = address;
+            lastItems = items;
             return flatDeliveryFee;
         }
     }

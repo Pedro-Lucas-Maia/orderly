@@ -1,5 +1,6 @@
 package bti.pds.dinner.sales.infrastructure.persistence.repository;
 
+import java.util.List;
 import bti.pds.dinner.sales.domain.SaleStatus;
 import bti.pds.dinner.store.domain.OrdersInProgressCounter;
 import org.springframework.stereotype.Repository;
@@ -15,6 +16,6 @@ public class JpaOrdersInProgressCounter implements OrdersInProgressCounter {
 
     @Override
     public int countOrdersInProgress() {
-        return Math.toIntExact(saleRepository.countByStatus(SaleStatus.PENDENTE));
+        return Math.toIntExact(saleRepository.countByStatusIn(List.of(SaleStatus.PENDENTE, SaleStatus.EM_PREPARO)));
     }
 }

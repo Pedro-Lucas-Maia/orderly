@@ -45,6 +45,7 @@ public class SaleService {
         Address address = Address.builder()
                 .street(input.deliveryStreet())
                 .number(input.deliveryNumber())
+                .state(input.deliveryState())
                 .city(input.deliveryCity())
                 .neighborhood(input.deliveryNeighborhood())
                 .zipCode(input.deliveryZipCode())

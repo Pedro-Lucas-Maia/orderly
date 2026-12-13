@@ -370,7 +370,7 @@ JOIN tmp_archetype_items ai ON ai.archetype_id = o.archetype_id;
 -- Inserir vendas consolidadas em sales
 INSERT INTO sales (
     id, date, status, total_value, observation, user_id, 
-    delivery_fee, delivery_street, delivery_number, delivery_neighborhood, delivery_city, delivery_zip_code
+    delivery_fee, delivery_street, delivery_number, delivery_neighborhood, delivery_city, delivery_state, delivery_zip_code
 )
 SELECT 
     o.order_id,
@@ -384,6 +384,7 @@ SELECT
     o.delivery_number,
     o.delivery_neighborhood,
     o.delivery_city,
+    'RN',
     o.delivery_zip_code
 FROM tmp_generated_orders o
 JOIN (

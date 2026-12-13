@@ -61,6 +61,9 @@ public class SaleEntity {
     @Column(name = "delivery_neighborhood")
     private String deliveryNeighborhood;
 
+    @Column(name = "delivery_state")
+    private String deliveryState;
+
     @Column(name = "delivery_zip_code")
     private String deliveryZipCode;
 
@@ -83,7 +86,7 @@ public class SaleEntity {
                         .stream().map(SaleItemEntity::toDomain).toList(),
                 entity.getTotalValue(), entity.getObservation(), new UserId(entity.getUserId()), entity.getDeliveryFee(),
                 entity.getDeliveryStreet(), entity.getDeliveryNumber(), entity.getDeliveryCity(),
-                entity.getDeliveryNeighborhood(), entity.getDeliveryZipCode());
+                entity.getDeliveryNeighborhood(), entity.getDeliveryState(), entity.getDeliveryZipCode());
     }
     
     public static @NonNull SaleEntity from(@NonNull Sale sale) {
@@ -100,6 +103,7 @@ public class SaleEntity {
                 sale.getDeliveryNumber(),
                 sale.getDeliveryCity(),
                 sale.getDeliveryNeighborhood(),
+                sale.getDeliveryState(),
                 sale.getDeliveryZipCode()
         );
         if (sale.getItems() != null) {

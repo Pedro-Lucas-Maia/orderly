@@ -6,6 +6,8 @@ import bti.pds.dinner.sales.application.input.SaleItemInput;
 import bti.pds.dinner.sales.application.output.SaleOutput;
 import bti.pds.dinner.sales.domain.Address;
 import bti.pds.dinner.sales.domain.OrderPricingStrategy;
+import bti.pds.dinner.sales.domain.ProductRepository;
+import bti.pds.dinner.sales.domain.SaleItem;
 import bti.pds.dinner.sales.domain.SaleAddressRepository;
 import bti.pds.dinner.sales.domain.SaleShoppingCartRepository;
 import io.micrometer.observation.annotation.Observed;
@@ -25,16 +27,19 @@ public class CheckoutService {
     private final SaleShoppingCartRepository shoppingCartRepository;
     private final SaleService saleService;
     private final OrderPricingStrategy orderPricingStrategy;
+    private final ProductRepository productRepository;
 
     public CheckoutService(SaleAddressRepository addressRepository,
                            SaleShoppingCartRepository shoppingCartRepository,
                            SaleService saleService,
-                           OrderPricingStrategy orderPricingStrategy
+                           OrderPricingStrategy orderPricingStrategy,
+                           ProductRepository productRepository
     ) {
         this.addressRepository = addressRepository;
         this.shoppingCartRepository = shoppingCartRepository;
         this.saleService = saleService;
         this.orderPricingStrategy = orderPricingStrategy;
+        this.productRepository = productRepository;
     }
 
     @Transactional
@@ -50,6 +55,7 @@ public class CheckoutService {
                 address.getNumber(),
                 address.getCity(),
                 address.getNeighborhood(),
+                address.getState(),
                 address.getZipCode()
         );
         var savedSale = saleService.createSale(sale);
@@ -64,7 +70,13 @@ public class CheckoutService {
     @Observed(name = "sales.user.simulate-freight")
     public BigDecimal simulateFreight(UUID addressId, UUID userId) {
         Address address = addressRepository.getAddress(addressId, userId);
-        var deliveryFee = orderPricingStrategy.calculateDeliveryFee(address);
+        List<SaleItem> saleItems = shoppingCartRepository.getItems(userId.toString()).stream()
+                .map(item -> new SaleItem(
+                        item.productId(),
+                        item.quantity(),
+                        productRepository.getCurrentPrice(item.productId())))
+                .toList();
+        var deliveryFee = orderPricingStrategy.calculateDeliveryFee(address, saleItems);
         log.info("Simulated freight. userId={}, addressId={}, deliveryFee={}", userId, addressId, deliveryFee);
         return deliveryFee;
     }

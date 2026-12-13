@@ -22,7 +22,7 @@ public class BurgerPricingStrategy implements OrderPricingStrategy {
     }
 
     @Override
-    public BigDecimal calculateDeliveryFee(Address address) {
+    public BigDecimal calculateDeliveryFee(Address address, List<SaleItem> items) {
         if (address.getCity() == null || !address.getCity().trim().equalsIgnoreCase("Natal")) {
             throw new OutOfDeliveryAreaException("Unfortunately, we do not deliver to the city: " + address.getCity());
         }
