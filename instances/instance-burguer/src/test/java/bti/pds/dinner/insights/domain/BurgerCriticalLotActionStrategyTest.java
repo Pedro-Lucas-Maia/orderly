@@ -18,9 +18,9 @@ class BurgerCriticalLotActionStrategyTest {
         BurgerCriticalLotActionStrategy strategy = new BurgerCriticalLotActionStrategy();
 
         var demand = List.of(
-                new ProductDemand(1L, "Classic Burger", new BigDecimal("28.90"), 15, METHOD, 8, ForecastConfidence.HIGH),
-                new ProductDemand(2L, "Bacon Supreme", new BigDecimal("34.90"), 8, METHOD, 8, ForecastConfidence.HIGH),
-                new ProductDemand(3L, "Cheeseburger", new BigDecimal("34.90"), 15, METHOD, 8, ForecastConfidence.HIGH)
+                new ProductDemand(1L, "Classic Burger", new BigDecimal("28.90"), 15, 15.0, METHOD, 8, ForecastConfidence.HIGH),
+                new ProductDemand(2L, "Bacon Supreme", new BigDecimal("34.90"), 8, 8.0, METHOD, 8, ForecastConfidence.HIGH),
+                new ProductDemand(3L, "Cheeseburger", new BigDecimal("34.90"), 15, 15.0, METHOD, 8, ForecastConfidence.HIGH)
         );
         var recipes = List.of(
                 new RecipeLine(1L, 3L, 2),
@@ -35,13 +35,13 @@ class BurgerCriticalLotActionStrategyTest {
                 LocalDate.of(2026, 4, 2),
                 LocalDate.of(2026, 3, 2).atStartOfDay()));
 
-        List<InventoryAction> actions = strategy.evaluateExpiringLots(
-                lots, items, recipes, demand, LocalDate.of(2026, 3, 31)
+        List<InventoryAction> actions = strategy.evaluateCriticalLots(
+                lots, items, recipes, demand, LocalDate.of(2026, 3, 31), 3
         );
 
         assertEquals(1, actions.size());
-        assertTrue(actions.getFirst() instanceof PromotionSuggestion);
-        var suggestion = (PromotionSuggestion) actions.getFirst();
+                var suggestion = actions.getFirst();
+        assertEquals("EXPIRY_PROMOTION", suggestion.actionType());
         assertEquals(42L, suggestion.lotId());
         assertEquals(30, suggestion.quantityInLot());
 
@@ -55,7 +55,7 @@ class BurgerCriticalLotActionStrategyTest {
     void expiryIgnoresLotsOutsideWindowAndZeroQuantity() {
         BurgerCriticalLotActionStrategy strategy = new BurgerCriticalLotActionStrategy();
 
-        var demand = List.of(new ProductDemand(1L, "Classic Burger", new BigDecimal("28.90"), 15, METHOD, 8, ForecastConfidence.HIGH));
+        var demand = List.of(new ProductDemand(1L, "Classic Burger", new BigDecimal("28.90"), 15, 15.0, METHOD, 8, ForecastConfidence.HIGH));
         var recipes = List.of(new RecipeLine(1L, 3L, 2));
         var items = List.of(new StockItemSnapshot(3L, "Queijo", "UNIDADE", 100, 20));
         var lots = List.of(
@@ -79,13 +79,13 @@ class BurgerCriticalLotActionStrategyTest {
                         LocalDate.of(2026, 3, 30).atStartOfDay())   // already expired / in window
         );
 
-        List<InventoryAction> actions = strategy.evaluateExpiringLots(
-                lots, items, recipes, demand, LocalDate.of(2026, 3, 31)
+        List<InventoryAction> actions = strategy.evaluateCriticalLots(
+                lots, items, recipes, demand, LocalDate.of(2026, 3, 31), 3
         );
 
         assertEquals(1, actions.size());
-        assertTrue(actions.getFirst() instanceof PromotionSuggestion);
-        var suggestion = (PromotionSuggestion) actions.getFirst();
+                var suggestion = actions.getFirst();
+        assertEquals("EXPIRY_PROMOTION", suggestion.actionType());
         assertEquals(3L, suggestion.lotId());
     }
 
@@ -101,13 +101,13 @@ class BurgerCriticalLotActionStrategyTest {
                 LocalDate.of(2026, 3, 1).atStartOfDay()));
         var items = List.of(new StockItemSnapshot(99L, "Item Avulso", "UNIDADE", 12, 5));
 
-        List<InventoryAction> actions = strategy.evaluateExpiringLots(
-                lots, items, List.of(), List.of(), LocalDate.of(2026, 3, 31)
+        List<InventoryAction> actions = strategy.evaluateCriticalLots(
+                lots, items, List.of(), List.of(), LocalDate.of(2026, 3, 31), 3
         );
 
         assertEquals(1, actions.size());
-        assertTrue(actions.getFirst() instanceof PromotionSuggestion);
-        var suggestion = (PromotionSuggestion) actions.getFirst();
+                var suggestion = actions.getFirst();
+        assertEquals("EXPIRY_PROMOTION", suggestion.actionType());
         assertEquals(10L, suggestion.lotId());
         assertTrue(suggestion.suggestedProducts().isEmpty());
     }

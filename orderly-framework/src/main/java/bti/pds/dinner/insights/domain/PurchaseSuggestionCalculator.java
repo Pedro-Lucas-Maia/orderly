@@ -13,21 +13,21 @@ public final class PurchaseSuggestionCalculator {
             List<StockItemSnapshot> items,
             int horizonDays
     ) {
-        Map<Long, Integer> predictedByProduct = demand.stream()
-                .collect(Collectors.toMap(ProductDemand::productId, ProductDemand::predictedQuantity));
+        Map<Long, Double> rateByProduct = demand.stream()
+                .collect(Collectors.toMap(ProductDemand::productId, ProductDemand::dailyDemandRate));
 
-        Map<Long, Integer> consumption = new HashMap<>();
+        Map<Long, Double> exactConsumption = new HashMap<>();
         Map<Long, List<Long>> affected = new HashMap<>();
         for (RecipeLine line : recipes) {
-            int predicted = predictedByProduct.getOrDefault(line.productId(), 0);
-            int used = predicted * line.quantityPerUnit() * horizonDays;
-            consumption.merge(line.stockItemId(), used, Integer::sum);
+            double dailyRate = rateByProduct.getOrDefault(line.productId(), 0.0);
+            double used = dailyRate * line.quantityPerUnit() * horizonDays;
+            exactConsumption.merge(line.stockItemId(), used, Double::sum);
             affected.computeIfAbsent(line.stockItemId(), key -> new ArrayList<>()).add(line.productId());
         }
 
         List<PurchaseSuggestion> suggestions = new ArrayList<>();
         for (StockItemSnapshot item : items) {
-            int predictedConsumption = consumption.getOrDefault(item.id(), 0);
+            int predictedConsumption = (int) Math.ceil(exactConsumption.getOrDefault(item.id(), 0.0));
             int quantityToBuy = Math.max(0, predictedConsumption - item.currentQuantity());
             boolean belowMinimum = item.currentQuantity() <= item.minimumStock();
             suggestions.add(new PurchaseSuggestion(

@@ -5,6 +5,7 @@ import bti.pds.dinner.insights.domain.ForecastConfidence;
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 public record DailyInsightsOutput(
@@ -19,13 +20,13 @@ public record DailyInsightsOutput(
         List<PurchaseSuggestion> purchaseSuggestions,
         List<CriticalStock> criticalStock,
         List<ExpiringLot> expiringLots,
-        List<PromotionSuggestion> promotionSuggestions
+        List<LotAction> lotActions
 ) {
     public record Assumptions(
             String stockScope,
             String demandScope,
             String forecastMethod,
-            int forecastWeeks,
+            int historyLookbackDays,
             String note
     ) {
     }
@@ -35,6 +36,7 @@ public record DailyInsightsOutput(
             String productName,
             BigDecimal unitPrice,
             int predictedQuantity,
+            double dailyDemandRate,
             String method,
             int sampleSize,
             ForecastConfidence confidence
@@ -74,10 +76,13 @@ public record DailyInsightsOutput(
     ) {
     }
 
-    public record PromotionSuggestion(
+    public record LotAction(
+            String actionType,
+            String reason,
             Long stockItemId,
             Long lotId,
             LocalDate expiresAt,
+            LocalDateTime receivedAt,
             int quantityInLot,
             List<SuggestedProduct> suggestedProducts
     ) {

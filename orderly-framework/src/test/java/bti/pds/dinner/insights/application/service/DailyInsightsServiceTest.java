@@ -81,18 +81,17 @@ class DailyInsightsServiceTest {
                     }
                 },
                 new FakeDemandForecastStrategy(15, 28),
-                (_, _, _, _, _) -> List.of(
-                        new PromotionSuggestion(
-                                10L,
-                                42L,
-                                LocalDate.of(2026, 4, 2),
-                                8,
-                                List.of(new SuggestedProduct(1L, "Product A", 15))
-                        )
-                ),
+                fixedActions(new InventoryAction(
+                        "EXPIRY_PROMOTION",
+                        "Near expiry",
+                        10L,
+                        42L,
+                        LocalDate.of(2026, 4, 2),
+                        LocalDate.of(2026, 3, 2).atStartOfDay(),
+                        8,
+                        List.of(new SuggestedProduct(1L, "Product A", 15))
+                )),
                 CLOCK,
-                4,
-                3,
                 1
         );
 
@@ -103,7 +102,7 @@ class DailyInsightsServiceTest {
         assertEquals(1, output.criticalStock().size());
         assertEquals(42L, output.expiringLots().getFirst().lotId());
         assertEquals(2, output.expiringLots().getFirst().daysUntilExpiry());
-        assertEquals(1L, output.promotionSuggestions().getFirst().suggestedProducts().getFirst().productId());
+        assertEquals(1L, output.lotActions().getFirst().suggestedProducts().getFirst().productId());
     }
 
     @Test
@@ -132,10 +131,8 @@ class DailyInsightsServiceTest {
                     }
                 },
                 new FakeDemandForecastStrategy(12, 30),
-                (_, _, _, _, _) -> List.of(),
+                fixedActions(),
                 CLOCK,
-                4,
-                3,
                 1
         );
 
@@ -146,6 +143,70 @@ class DailyInsightsServiceTest {
         assertEquals(targetDate.atStartOfDay(), capturedTo.get());
         assertEquals(12, output.productDemand().getFirst().predictedQuantity());
         assertEquals("TEST_METHOD", output.productDemand().getFirst().method());
+    }
+
+    private static CriticalLotActionStrategy fixedActions(InventoryAction... actions) {
+        return new CriticalLotActionStrategy() {
+            @Override
+            public int getDefaultWindowDays() {
+                return 3;
+            }
+
+            @Override
+            public List<InventoryAction> evaluateCriticalLots(
+                    List<StockLotSnapshot> lots,
+                    List<StockItemSnapshot> items,
+                    List<RecipeLine> recipes,
+                    List<ProductDemand> demand,
+                    LocalDate targetDate,
+                    int effectiveWindowDays
+            ) {
+                return List.of(actions);
+            }
+        };
+    }
+
+    @Test
+    void handlesLotsWithoutExpiryAndNonPromotionActions() {
+        DailyInsightsService service = new DailyInsightsService(
+                () -> Optional.of(new StoreCatalog.StoreRef(1L, "Main Store")),
+                (_, _) -> List.of(),
+                () -> List.of(),
+                List::of,
+                new StockSnapshot() {
+                    @Override
+                    public List<StockItemSnapshot> findActiveItems() {
+                        return List.of(new StockItemSnapshot(10L, "Drug A", "UNIT", 8, 2));
+                    }
+
+                    @Override
+                    public List<StockLotSnapshot> findOpenLots() {
+                        return List.of(new StockLotSnapshot(7L, 10L, 8, null, LocalDate.of(2026, 1, 1).atStartOfDay()));
+                    }
+                },
+                new FakeDemandForecastStrategy(0, 60),
+                fixedActions(new InventoryAction(
+                        "SANITARY_QUARANTINE",
+                        "Lot under sanitary review",
+                        10L,
+                        7L,
+                        null,
+                        LocalDate.of(2026, 1, 1).atStartOfDay(),
+                        8,
+                        List.of()
+                )),
+                CLOCK,
+                1
+        );
+
+        DailyInsightsOutput output = service.getDailyInsights(LocalDate.of(2026, 3, 31), null, null);
+
+        assertTrue(output.expiringLots().isEmpty());
+        assertEquals(1, output.lotActions().size());
+        assertEquals("SANITARY_QUARANTINE", output.lotActions().getFirst().actionType());
+        assertEquals("Lot under sanitary review", output.lotActions().getFirst().reason());
+        assertTrue(output.lotActions().getFirst().suggestedProducts().isEmpty());
+        assertEquals(60, output.assumptions().historyLookbackDays());
     }
 
     private static DailyInsightsService service(
@@ -169,10 +230,8 @@ class DailyInsightsServiceTest {
                     }
                 },
                 new FakeDemandForecastStrategy(10, 28),
-                (_, _, _, _, _) -> List.of(),
+                fixedActions(),
                 CLOCK,
-                4,
-                3,
                 1
         );
     }
@@ -207,6 +266,7 @@ class DailyInsightsServiceTest {
                             p.id(),
                             p.name(),
                             p.price(),
+                            predictedQuantity,
                             predictedQuantity,
                             getMethodName(),
                             4,

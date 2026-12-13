@@ -5,11 +5,14 @@ import java.util.List;
 
 public interface CriticalLotActionStrategy {
 
-    List<InventoryAction> evaluateExpiringLots(
+    int getDefaultWindowDays();
+
+    List<InventoryAction> evaluateCriticalLots(
             List<StockLotSnapshot> lots,
             List<StockItemSnapshot> items,
             List<RecipeLine> recipes,
             List<ProductDemand> demand,
-            LocalDate targetDate
+            LocalDate targetDate,
+            int effectiveWindowDays
     );
 }

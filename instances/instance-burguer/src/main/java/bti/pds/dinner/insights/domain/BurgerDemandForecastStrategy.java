@@ -69,14 +69,17 @@ public class BurgerDemandForecastStrategy implements DemandForecastStrategy {
 
             int sampleSize;
             int predicted;
+            double dailyRate;
             ForecastConfidence confidence;
             if (sampleDates.isEmpty() || total == 0) {
                 sampleSize = 0;
                 predicted = 0;
+                dailyRate = 0.0;
                 confidence = ForecastConfidence.LOW;
             } else {
                 sampleSize = sampleDates.size();
-                predicted = (int) Math.round(total / (double) sampleDates.size());
+                dailyRate = total / (double) sampleDates.size();
+                predicted = (int) Math.round(dailyRate);
                 confidence = confidenceOf(sampleSize, minSamplesHigh, minSamplesMedium);
             }
             result.add(new ProductDemand(
@@ -84,6 +87,7 @@ public class BurgerDemandForecastStrategy implements DemandForecastStrategy {
                     product.name(),
                     product.price(),
                     predicted,
+                    dailyRate,
                     METHOD,
                     sampleSize,
                     confidence

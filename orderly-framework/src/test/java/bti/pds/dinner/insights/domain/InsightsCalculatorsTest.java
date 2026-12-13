@@ -16,7 +16,7 @@ class InsightsCalculatorsTest {
     @Test
     void purchaseGapUsesCompositionAndHorizon() {
         var demand = List.of(new ProductDemand(
-                1L, "Product A", new BigDecimal("28.90"), 15,
+                1L, "Product A", new BigDecimal("28.90"), 15, 15.0,
                 TEST_METHOD, 8, ForecastConfidence.HIGH
         ));
         var recipes = List.of(new RecipeLine(1L, 10L, 1));
@@ -49,7 +49,7 @@ class InsightsCalculatorsTest {
     @Test
     void purchaseMultipliesConsumptionByHorizon() {
         var demand = List.of(new ProductDemand(
-                1L, "Product A", new BigDecimal("28.90"), 15,
+                1L, "Product A", new BigDecimal("28.90"), 15, 15.0,
                 TEST_METHOD, 8, ForecastConfidence.HIGH
         ));
         var recipes = List.of(new RecipeLine(1L, 10L, 1));
@@ -65,7 +65,7 @@ class InsightsCalculatorsTest {
     @Test
     void purchaseDoesNotSuggestBuyWhenStockCoversConsumption() {
         var demand = List.of(new ProductDemand(
-                1L, "Product A", new BigDecimal("28.90"), 10,
+                1L, "Product A", new BigDecimal("28.90"), 10, 10.0,
                 TEST_METHOD, 8, ForecastConfidence.HIGH
         ));
         var recipes = List.of(new RecipeLine(1L, 10L, 1));
@@ -76,5 +76,20 @@ class InsightsCalculatorsTest {
 
         assertEquals(0, suggestion.quantityToBuy());
         assertFalse(suggestion.belowMinimum());
+    }
+
+    @Test
+    void lowRotationDemandIsSummedBeforeRounding() {
+        var demand = List.of(
+                new ProductDemand(1L, "Product A", new BigDecimal("10.00"), 0, 0.35, TEST_METHOD, 30, ForecastConfidence.MEDIUM),
+                new ProductDemand(2L, "Product B", new BigDecimal("10.00"), 0, 0.35, TEST_METHOD, 30, ForecastConfidence.MEDIUM)
+        );
+        var recipes = List.of(new RecipeLine(1L, 10L, 1), new RecipeLine(2L, 10L, 1));
+        var items = List.of(new StockItemSnapshot(10L, "Component A", "UNIT", 0, 0));
+
+        PurchaseSuggestionCalculator.PurchaseSuggestion suggestion =
+                PurchaseSuggestionCalculator.suggest(demand, recipes, items, 10).getFirst();
+
+        assertEquals(7, suggestion.predictedConsumption());
     }
 }

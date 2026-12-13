@@ -1,5 +1,7 @@
 package bti.pds.dinner.insights.domain;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
@@ -14,17 +16,32 @@ import java.util.stream.Collectors;
 @Component
 public class BurgerCriticalLotActionStrategy implements CriticalLotActionStrategy {
 
-    private static final int EXPIRY_WINDOW_DAYS = 3;
+    private final int defaultExpiryWindowDays;
+
+    public BurgerCriticalLotActionStrategy() {
+        this(3);
+    }
+
+    @Autowired
+    public BurgerCriticalLotActionStrategy(@Value("${app.insights.expiry-window-days:3}") int defaultExpiryWindowDays) {
+        this.defaultExpiryWindowDays = defaultExpiryWindowDays;
+    }
 
     @Override
-    public List<InventoryAction> evaluateExpiringLots(
+    public int getDefaultWindowDays() {
+        return defaultExpiryWindowDays;
+    }
+
+    @Override
+    public List<InventoryAction> evaluateCriticalLots(
             List<StockLotSnapshot> lots,
             List<StockItemSnapshot> items,
             List<RecipeLine> recipes,
             List<ProductDemand> demand,
-            LocalDate targetDate
+            LocalDate targetDate,
+            int effectiveWindowDays
     ) {
-        LocalDate deadline = targetDate.plusDays(EXPIRY_WINDOW_DAYS);
+        LocalDate deadline = targetDate.plusDays(effectiveWindowDays);
         Map<Long, ProductDemand> demandByProduct = demand.stream()
                 .collect(Collectors.toMap(ProductDemand::productId, Function.identity()));
         Map<Long, List<Long>> productsByItem = recipes.stream()
@@ -37,6 +54,7 @@ public class BurgerCriticalLotActionStrategy implements CriticalLotActionStrateg
 
         lots.stream()
                 .filter(lot -> lot.quantity() > 0)
+                .filter(lot -> lot.expiresAt() != null)
                 .filter(lot -> !lot.expiresAt().isAfter(deadline))
                 .sorted(Comparator.comparing(StockLotSnapshot::expiresAt).thenComparing(StockLotSnapshot::lotId))
                 .forEach(lot -> {
@@ -54,10 +72,13 @@ public class BurgerCriticalLotActionStrategy implements CriticalLotActionStrateg
                             ))
                             .toList();
 
-                    actions.add(new PromotionSuggestion(
+                    actions.add(new InventoryAction(
+                            "EXPIRY_PROMOTION",
+                            "Lote próximo ao vencimento",
                             lot.stockItemId(),
                             lot.lotId(),
                             lot.expiresAt(),
+                            lot.receivedAt(),
                             lot.quantity(),
                             suggested
                     ));
