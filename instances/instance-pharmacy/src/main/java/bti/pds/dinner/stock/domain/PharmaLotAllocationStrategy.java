@@ -3,7 +3,6 @@ package bti.pds.dinner.stock.domain;
 import bti.pds.dinner.stock.domain.exception.InsufficientStockException;
 import org.springframework.stereotype.Component;
 
-import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
@@ -14,22 +13,23 @@ public class PharmaLotAllocationStrategy implements LotAllocationStrategy {
 
     static final int TREATMENT_MARGIN_DAYS = 30;
 
-    private final Clock clock;
-
-    public PharmaLotAllocationStrategy(Clock clock) {
-        this.clock = Objects.requireNonNull(clock, "Clock is required");
+    @Override
+    public boolean requiresExpiryDate() {
+        return true;
     }
 
     @Override
-    public List<LotAllocation> allocate(List<StockLot> availableLots, int requiredQuantity) {
+    public List<LotAllocation> allocate(List<StockLot> availableLots, int requiredQuantity, LocalDate referenceDate) {
         Objects.requireNonNull(availableLots, "Available lots are required");
+        Objects.requireNonNull(referenceDate, "Reference date is required");
         if (requiredQuantity <= 0) {
             throw new IllegalArgumentException("Quantity must be greater than 0");
         }
 
-        LocalDate minimumValidExpiry = LocalDate.now(clock).plusDays(TREATMENT_MARGIN_DAYS);
+        LocalDate minimumValidExpiry = referenceDate.plusDays(TREATMENT_MARGIN_DAYS);
 
         StockLot selectedLot = availableLots.stream()
+                .filter(lot -> lot.getExpiresAt() != null)
                 .filter(lot -> lot.getExpiresAt().isAfter(minimumValidExpiry))
                 .filter(lot -> lot.getQuantity() >= requiredQuantity)
                 .min(Comparator

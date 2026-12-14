@@ -1,5 +1,8 @@
 package bti.pds.dinner.sales.domain;
 
+import org.springframework.stereotype.Component;
+
+@Component
 public class PharmaSaleConsumptionStrategy implements SaleConsumptionStrategy {
     @Override
     public boolean canBeCancelled(SaleStatus saleStatus) {
