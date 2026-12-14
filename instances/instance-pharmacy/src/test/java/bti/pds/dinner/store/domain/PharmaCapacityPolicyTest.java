@@ -87,6 +87,17 @@ class PharmaCapacityPolicyTest {
         assertEquals(StoreStatus.PAUSADA, policy.evaluateAutomaticStatus(store, VALID_TIME, 1));
     }
 
+    @Test
+    void respectsConfiguredScheduleAndSafetyMargin() {
+        PharmaCapacityPolicy customPolicy = new PharmaCapacityPolicy("09:00", "18:00", "14:00", "15:00", 0.50);
+        Store store = store(true, 10);
+
+        assertEquals(StoreStatus.PAUSADA, customPolicy.evaluateAutomaticStatus(store, LocalTime.of(8, 30), 0));
+        assertEquals(StoreStatus.PAUSADA, customPolicy.evaluateAutomaticStatus(store, LocalTime.of(14, 30), 0));
+        assertEquals(StoreStatus.ABERTA, customPolicy.evaluateAutomaticStatus(store, LocalTime.of(12, 30), 4));
+        assertEquals(StoreStatus.PAUSADA, customPolicy.evaluateAutomaticStatus(store, LocalTime.of(12, 30), 5));
+    }
+
     private Store store(boolean automaticPause, int maxOrdersInProgress) {
         return new Store(
                 1L,

@@ -87,6 +87,17 @@ class PharmaLotAllocationStrategyTest {
         assertThrows(IllegalArgumentException.class, () -> strategy.allocate(List.of(lot), 0, TODAY));
     }
 
+    @Test
+    void respectsConfiguredTreatmentMarginDays() {
+        PharmaLotAllocationStrategy customStrategy = new PharmaLotAllocationStrategy(10);
+        StockLot lotIn11Days = lot(1L, 20, TODAY.plusDays(11));
+
+        List<LotAllocation> allocations = customStrategy.allocate(List.of(lotIn11Days), 5, TODAY);
+
+        assertEquals(1, allocations.size());
+        assertEquals(1L, allocations.getFirst().lotId().value());
+    }
+
     private static StockLot lot(Long id, int quantity, LocalDate expiresAt) {
         return StockLot.builder()
                 .id(new StockLotId(id))
