@@ -13,6 +13,6 @@ public class PharmaSaleConsumptionStrategy implements SaleConsumptionStrategy {
 
     @Override
     public double getProductionLossFactor() {
-        return 0.5;
+        return 0.05;
     }
 }
