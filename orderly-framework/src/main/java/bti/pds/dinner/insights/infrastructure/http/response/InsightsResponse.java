@@ -21,8 +21,7 @@ public record InsightsResponse(
         List<PurchaseSuggestion> purchaseSuggestions,
         List<CriticalStock> criticalStock,
         List<ExpiringLot> expiringLots,
-        List<PromotionSuggestion> promotionSuggestions,
-        List<QuarantineAlert> quarantineAlerts
+        List<PromotionSuggestion> promotionSuggestions
 ) {
     public static InsightsResponse from(@NonNull DailyInsightsOutput output) {
         return new InsightsResponse(
@@ -60,10 +59,6 @@ public record InsightsResponse(
                         row.suggestedProducts().stream().map(product -> new SuggestedProduct(
                                 product.productId(), product.productName(), product.predictedQuantityToday()
                         )).toList()
-                )).toList(),
-                output.quarantineAlerts().stream().map(row -> new QuarantineAlert(
-                        row.stockItemId(), row.lotId(), row.expiresAt(), row.quantity(),
-                        row.alreadyExpired(), row.sanitaryGuidance()
                 )).toList()
         );
     }
@@ -134,16 +129,6 @@ public record InsightsResponse(
             Long productId,
             String productName,
             int predictedQuantityToday
-    ) {
-    }
-
-    public record QuarantineAlert(
-            Long stockItemId,
-            Long lotId,
-            LocalDate expiresAt,
-            int quantity,
-            boolean alreadyExpired,
-            String sanitaryGuidance
     ) {
     }
 }

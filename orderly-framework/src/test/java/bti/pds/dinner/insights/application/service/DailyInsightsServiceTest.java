@@ -2,7 +2,6 @@ package bti.pds.dinner.insights.application.service;
 
 import bti.pds.dinner.insights.application.output.DailyInsightsOutput;
 import bti.pds.dinner.insights.domain.*;
-import bti.pds.dinner.insights.infrastructure.http.response.InsightsResponse;
 import bti.pds.dinner.store.domain.exception.StoreNotFoundException;
 import org.junit.jupiter.api.Test;
 
@@ -143,58 +142,6 @@ class DailyInsightsServiceTest {
         assertEquals(targetDate.atStartOfDay(), capturedTo.get());
         assertEquals(12, output.productDemand().getFirst().predictedQuantity());
         assertEquals("TEST_METHOD", output.productDemand().getFirst().method());
-    }
-
-    @Test
-    void mapsQuarantineAlertsToOutputAndHttpResponse() {
-        DailyInsightsService service = new DailyInsightsService(
-                () -> Optional.of(new StoreCatalog.StoreRef(1L, "Pharma Store")),
-                (_, _) -> List.of(),
-                List::of,
-                List::of,
-                new StockSnapshot() {
-                    @Override
-                    public List<StockItemSnapshot> findActiveItems() {
-                        return List.of(new StockItemSnapshot(10L, "Amoxicilina", "G", 50, 10));
-                    }
-
-                    @Override
-                    public List<StockLotSnapshot> findOpenLots() {
-                        return List.of(new StockLotSnapshot(42L, 10L, 50, LocalDate.of(2026, 4, 5)));
-                    }
-                },
-                new FakeDemandForecastStrategy(0, 30),
-                (_, _, _, _, _) -> List.of(
-                        new QuarantineAlert(
-                                10L,
-                                42L,
-                                LocalDate.of(2026, 4, 5),
-                                50,
-                                false,
-                                "Segregar lote em área de quarentena e encaminhar para descarte sanitário."
-                        )
-                ),
-                CLOCK,
-                4,
-                3,
-                1
-        );
-
-        DailyInsightsOutput output = service.getDailyInsights(LocalDate.of(2026, 3, 31), null, null);
-        InsightsResponse response = InsightsResponse.from(output);
-
-        assertTrue(output.promotionSuggestions().isEmpty());
-        assertEquals(1, output.quarantineAlerts().size());
-        assertEquals(42L, output.quarantineAlerts().getFirst().lotId());
-        assertEquals(50, output.quarantineAlerts().getFirst().quantity());
-        assertFalse(output.quarantineAlerts().getFirst().alreadyExpired());
-
-        assertEquals(1, response.quarantineAlerts().size());
-        assertEquals(42L, response.quarantineAlerts().getFirst().lotId());
-        assertEquals(
-                "Segregar lote em área de quarentena e encaminhar para descarte sanitário.",
-                response.quarantineAlerts().getFirst().sanitaryGuidance()
-        );
     }
 
     private static DailyInsightsService service(

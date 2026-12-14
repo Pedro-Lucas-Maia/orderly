@@ -1,8 +1,5 @@
 package bti.pds.dinner.sales.domain;
 
-import org.springframework.stereotype.Component;
-
-@Component
 public class PharmaSaleConsumptionStrategy implements SaleConsumptionStrategy {
     @Override
     public boolean canBeCancelled(SaleStatus saleStatus) {
@@ -16,6 +13,6 @@ public class PharmaSaleConsumptionStrategy implements SaleConsumptionStrategy {
 
     @Override
     public double getProductionLossFactor() {
-        return 0.05;
+        return 0.5;
     }
 }
