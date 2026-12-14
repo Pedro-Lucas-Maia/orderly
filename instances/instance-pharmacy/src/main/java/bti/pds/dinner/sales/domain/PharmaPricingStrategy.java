@@ -2,16 +2,37 @@ package bti.pds.dinner.sales.domain;
 
 import bti.pds.dinner.sales.domain.exception.OutOfDeliveryAreaException;
 import org.jspecify.annotations.NonNull;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Objects;
 
 @Component
 public class PharmaPricingStrategy implements OrderPricingStrategy {
 
-    private static final BigDecimal COMPOUNDING_FEE_PER_ITEM = new BigDecimal("12.00");
-    private static final BigDecimal THERMAL_SHIPPING_SURCHARGE = new BigDecimal("8.00");
+    private final BigDecimal compoundingFeePerItem;
+    private final BigDecimal thermalShippingSurcharge;
+
+    public PharmaPricingStrategy() {
+        this(new BigDecimal("12.00"), new BigDecimal("8.00"));
+    }
+
+    @Autowired
+    public PharmaPricingStrategy(
+            @Value("${app.pharma.pricing.compounding-fee-per-item:12.00}") BigDecimal compoundingFeePerItem,
+            @Value("${app.pharma.pricing.thermal-shipping-surcharge:8.00}") BigDecimal thermalShippingSurcharge
+    ) {
+        Objects.requireNonNull(compoundingFeePerItem, "Compounding fee per item is required");
+        Objects.requireNonNull(thermalShippingSurcharge, "Thermal shipping surcharge is required");
+        if (compoundingFeePerItem.signum() < 0 || thermalShippingSurcharge.signum() < 0) {
+            throw new IllegalArgumentException("Pricing fees must not be negative");
+        }
+        this.compoundingFeePerItem = compoundingFeePerItem;
+        this.thermalShippingSurcharge = thermalShippingSurcharge;
+    }
 
     @Override
     public BigDecimal calculateOrderTotal(Sale sale, @NonNull List<SaleItem> items, BigDecimal baseDeliveryFee) {
@@ -19,7 +40,7 @@ public class PharmaPricingStrategy implements OrderPricingStrategy {
                 .map(SaleItem::getSubtotal)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        BigDecimal technicalCompoundingFee = COMPOUNDING_FEE_PER_ITEM
+        BigDecimal technicalCompoundingFee = compoundingFeePerItem
                 .multiply(BigDecimal.valueOf(items.size()));
 
         BigDecimal total = itemsCost.add(technicalCompoundingFee);
@@ -49,6 +70,6 @@ public class PharmaPricingStrategy implements OrderPricingStrategy {
             default -> new BigDecimal("10.00");
         };
 
-        return baseNeighborhoodFee.add(THERMAL_SHIPPING_SURCHARGE);
+        return baseNeighborhoodFee.add(thermalShippingSurcharge);
     }
 }
