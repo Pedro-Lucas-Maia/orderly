@@ -1,5 +1,7 @@
 package bti.pds.dinner.stock.application.output;
 
+import org.jspecify.annotations.Nullable;
+
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -9,6 +11,6 @@ public record StockLotOutput(
         int quantity,
         LocalDate expiresAt,
         LocalDateTime receivedAt,
-        long daysUntilExpiry
+        @Nullable Long daysUntilExpiry
 ) {
 }

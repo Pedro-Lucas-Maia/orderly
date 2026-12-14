@@ -18,6 +18,7 @@
         <module>orderly-framework</module>
         <module>instances/instance-burguer</module>
         <module>instances/instance-pharmacy</module>
+        <module>instances/instance-pcbuilder</module>
     </modules>
     <url/>
     <licenses>

@@ -1,8 +1,10 @@
 package bti.pds.dinner.auth.infrastructure.config;
 
 import jakarta.servlet.http.Cookie;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -19,12 +21,22 @@ import org.springframework.security.web.SecurityFilterChain;
 @Configuration
 public class SecurityConfig {
     @Bean
-    public BearerTokenResolver bearerTokenResolver() {
+    public BearerTokenResolver bearerTokenResolver(
+            @Value("${app.security.cookie.name:orderly_token}") String cookieName
+    ) {
         return request -> {
-            if (request.getCookies() == null) return null;
-            for (Cookie cookie : request.getCookies()) {
-                if ("token".equals(cookie.getName()) && cookie.getValue() != null && !cookie.getValue().isBlank()) {
-                    return cookie.getValue();
+            if (request.getCookies() != null) {
+                for (Cookie cookie : request.getCookies()) {
+                    if (cookieName.equals(cookie.getName()) && cookie.getValue() != null && !cookie.getValue().isBlank()) {
+                        return cookie.getValue();
+                    }
+                }
+            }
+            String header = request.getHeader(HttpHeaders.AUTHORIZATION);
+            if (header != null && header.startsWith("Bearer ")) {
+                String token = header.substring(7).trim();
+                if (!token.isEmpty()) {
+                    return token;
                 }
             }
             return null;

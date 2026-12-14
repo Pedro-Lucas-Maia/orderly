@@ -5,6 +5,7 @@ import bti.pds.dinner.common.exception.DataIntegrityException;
 import bti.pds.dinner.common.exception.ForbiddenAccessException;
 import bti.pds.dinner.product.domain.exception.ImageStorageException;
 import bti.pds.dinner.stock.domain.exception.InsufficientStockException;
+import bti.pds.dinner.stock.domain.exception.LotAllocationPolicyException;
 import bti.pds.dinner.store.domain.exception.StoreNotFoundException;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -42,6 +43,13 @@ class GlobalExceptionHandlerTest {
         var response = handler.handleDomainException(new InsufficientStockException("no stock"), request());
 
         assertEquals(HttpStatus.CONFLICT, response.getStatusCode());
+    }
+
+    @Test
+    void mapsLotAllocationPolicyViolationToUnprocessableEntity() {
+        var response = handler.handleDomainException(new LotAllocationPolicyException("lot expires too soon"), request());
+
+        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, response.getStatusCode());
     }
 
     @Test

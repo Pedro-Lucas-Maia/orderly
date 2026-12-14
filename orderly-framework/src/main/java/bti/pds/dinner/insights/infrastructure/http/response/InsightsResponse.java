@@ -7,6 +7,7 @@ import org.jspecify.annotations.NonNull;
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 public record InsightsResponse(
@@ -21,7 +22,7 @@ public record InsightsResponse(
         List<PurchaseSuggestion> purchaseSuggestions,
         List<CriticalStock> criticalStock,
         List<ExpiringLot> expiringLots,
-        List<PromotionSuggestion> promotionSuggestions
+        List<LotAction> lotActions
 ) {
     public static InsightsResponse from(@NonNull DailyInsightsOutput output) {
         return new InsightsResponse(
@@ -35,12 +36,12 @@ public record InsightsResponse(
                         output.assumptions().stockScope(),
                         output.assumptions().demandScope(),
                         output.assumptions().forecastMethod(),
-                        output.assumptions().forecastWeeks(),
+                        output.assumptions().historyLookbackDays(),
                         output.assumptions().note()
                 ),
                 output.productDemand().stream().map(row -> new ProductDemand(
                         row.productId(), row.productName(), row.unitPrice(), row.predictedQuantity(),
-                        row.method(), row.sampleSize(), row.confidence()
+                        row.dailyDemandRate(), row.method(), row.sampleSize(), row.confidence()
                 )).toList(),
                 output.purchaseSuggestions().stream().map(row -> new PurchaseSuggestion(
                         row.stockItemId(), row.name(), row.unit(), row.currentQuantity(), row.minimumStock(),
@@ -54,8 +55,9 @@ public record InsightsResponse(
                         row.lotId(), row.stockItemId(), row.stockItemName(), row.quantity(),
                         row.expiresAt(), row.daysUntilExpiry()
                 )).toList(),
-                output.promotionSuggestions().stream().map(row -> new PromotionSuggestion(
-                        row.stockItemId(), row.lotId(), row.expiresAt(), row.quantityInLot(),
+                output.lotActions().stream().map(row -> new LotAction(
+                        row.actionType(), row.reason(), row.stockItemId(), row.lotId(),
+                        row.expiresAt(), row.receivedAt(), row.quantityInLot(),
                         row.suggestedProducts().stream().map(product -> new SuggestedProduct(
                                 product.productId(), product.productName(), product.predictedQuantityToday()
                         )).toList()
@@ -67,7 +69,7 @@ public record InsightsResponse(
             String stockScope,
             String demandScope,
             String forecastMethod,
-            int forecastWeeks,
+            int historyLookbackDays,
             String note
     ) {
     }
@@ -77,6 +79,7 @@ public record InsightsResponse(
             String productName,
             BigDecimal unitPrice,
             int predictedQuantity,
+            double dailyDemandRate,
             String method,
             int sampleSize,
             ForecastConfidence confidence
@@ -116,10 +119,13 @@ public record InsightsResponse(
     ) {
     }
 
-    public record PromotionSuggestion(
+    public record LotAction(
+            String actionType,
+            String reason,
             Long stockItemId,
             Long lotId,
             LocalDate expiresAt,
+            LocalDateTime receivedAt,
             int quantityInLot,
             List<SuggestedProduct> suggestedProducts
     ) {

@@ -11,6 +11,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class BurgerLotAllocationStrategyTest {
+    private static final LocalDate REFERENCE_DATE = LocalDate.of(2026, 3, 31);
+
 
     private final BurgerLotAllocationStrategy strategy = new BurgerLotAllocationStrategy();
 
@@ -19,7 +21,7 @@ class BurgerLotAllocationStrategyTest {
         StockLot sooner = lot(1L, 10, LocalDate.of(2026, 4, 1));
         StockLot later = lot(2L, 50, LocalDate.of(2026, 5, 1));
 
-        List<LotAllocation> allocations = strategy.allocate(List.of(later, sooner), 8);
+        List<LotAllocation> allocations = strategy.allocate(List.of(later, sooner), 8, REFERENCE_DATE);
 
         assertEquals(1, allocations.size());
         assertEquals(1L, allocations.getFirst().lotId().value());
@@ -31,7 +33,7 @@ class BurgerLotAllocationStrategyTest {
         StockLot sooner = lot(1L, 10, LocalDate.of(2026, 4, 1));
         StockLot later = lot(2L, 50, LocalDate.of(2026, 5, 1));
 
-        List<LotAllocation> allocations = strategy.allocate(List.of(later, sooner), 30);
+        List<LotAllocation> allocations = strategy.allocate(List.of(later, sooner), 30, REFERENCE_DATE);
 
         assertEquals(2, allocations.size());
         assertEquals(1L, allocations.get(0).lotId().value());
@@ -45,7 +47,7 @@ class BurgerLotAllocationStrategyTest {
         StockLot first = lot(1L, 5, LocalDate.of(2026, 4, 1));
         StockLot second = lot(2L, 5, LocalDate.of(2026, 4, 1));
 
-        List<LotAllocation> allocations = strategy.allocate(List.of(second, first), 6);
+        List<LotAllocation> allocations = strategy.allocate(List.of(second, first), 6, REFERENCE_DATE);
 
         assertEquals(1L, allocations.get(0).lotId().value());
         assertEquals(5, allocations.get(0).quantity());
@@ -57,7 +59,7 @@ class BurgerLotAllocationStrategyTest {
     void throwsWhenLotsCannotCoverQuantity() {
         StockLot lot = lot(1L, 4, LocalDate.of(2026, 4, 1));
 
-        assertThrows(InsufficientStockException.class, () -> strategy.allocate(List.of(lot), 5));
+        assertThrows(InsufficientStockException.class, () -> strategy.allocate(List.of(lot), 5, REFERENCE_DATE));
     }
 
     private static StockLot lot(Long id, int quantity, LocalDate expiresAt) {

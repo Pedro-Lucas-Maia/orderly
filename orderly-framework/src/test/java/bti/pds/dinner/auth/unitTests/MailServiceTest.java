@@ -10,7 +10,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
@@ -22,7 +21,6 @@ class MailServiceTest {
     @Mock
     private EmailSender emailSender;
 
-    @InjectMocks
     private MailService mailService;
 
     private User sampleUser;
@@ -30,6 +28,7 @@ class MailServiceTest {
     @BeforeEach
     void setUp() {
         MockitoAnnotations.openMocks(this);
+        mailService = new MailService(emailSender, "https://app.orderly.test/", "Orderly Custom Rigs");
         sampleUser = User.builder()
                 .id(new UserId())
                 .name("Pedro")
@@ -56,13 +55,16 @@ class MailServiceTest {
         verify(emailSender).sendEmail(emailCaptor.capture(), subjectCaptor.capture(), contentCaptor.capture());
 
         assertEquals("pedro@orderly.com", emailCaptor.getValue());
-        assertTrue(subjectCaptor.getValue().contains("Orderly"));
+        assertTrue(subjectCaptor.getValue().contains("Orderly Custom Rigs"));
         String html = contentCaptor.getValue();
         assertTrue(html.contains("Pedro"));
-        assertTrue(html.contains("http://localhost:3000/verificar?token=verif-token-123"));
+        assertTrue(html.contains("https://app.orderly.test/verificar?token=verif-token-123"));
         assertTrue(html.contains("Orderly"));
         assertTrue(html.contains("#673b26"));
         assertTrue(html.contains("Verificar Minha Conta"));
+        assertTrue(html.contains("Orderly Custom Rigs"));
+        assertFalse(html.contains("cardápio"));
+        assertFalse(html.contains("localhost"));
     }
 
     @Test
@@ -82,7 +84,7 @@ class MailServiceTest {
         assertTrue(subjectCaptor.getValue().contains("Orderly"));
         String html = contentCaptor.getValue();
         assertTrue(html.contains("Pedro"));
-        assertTrue(html.contains("http://localhost:3000/password-reset/validate?token=reset-token-456"));
+        assertTrue(html.contains("https://app.orderly.test/password-reset/validate?token=reset-token-456"));
         assertTrue(html.contains("Orderly"));
         assertTrue(html.contains("#673b26"));
         assertTrue(html.contains("Redefinir Minha Senha"));

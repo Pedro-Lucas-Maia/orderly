@@ -40,7 +40,8 @@ public class StockSnapshotAdapter implements StockSnapshot {
                         lot.getId().value(),
                         lot.getStockItemId().value(),
                         lot.getQuantity(),
-                        lot.getExpiresAt()
+                        lot.getExpiresAt(),
+                        lot.getReceivedAt()
                 ))
                 .toList();
     }

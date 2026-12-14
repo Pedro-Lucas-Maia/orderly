@@ -30,6 +30,7 @@ public class Sale {
     private String deliveryNumber;
     private String deliveryCity;
     private String deliveryNeighborhood;
+    private String deliveryState;
     private String deliveryZipCode;
 
     public static Sale createNew(
@@ -48,7 +49,7 @@ public class Sale {
                 .items(new ArrayList<>(items)).observation(observation).userId(userId)
                 .deliveryFee(null).totalAmount(null).deliveryStreet(deliveryAddress.getStreet())
                 .deliveryNumber(deliveryAddress.getNumber()).deliveryCity(deliveryAddress.getCity())
-                .deliveryNeighborhood(deliveryAddress.getNeighborhood()).deliveryZipCode(deliveryAddress.getZipCode())
+                .deliveryNeighborhood(deliveryAddress.getNeighborhood()).deliveryState(deliveryAddress.getState()).deliveryZipCode(deliveryAddress.getZipCode())
                 .build();
 
         sale.recalculatePricing(deliveryAddress, pricingStrategy);
@@ -57,7 +58,7 @@ public class Sale {
     }
 
     private void recalculatePricing(Address address, @NonNull OrderPricingStrategy pricingStrategy) {
-        this.deliveryFee = pricingStrategy.calculateDeliveryFee(address);
+        this.deliveryFee = pricingStrategy.calculateDeliveryFee(address, Collections.unmodifiableList(this.items));
         this.totalAmount = pricingStrategy.calculateOrderTotal(this, Collections.unmodifiableList(this.items), this.deliveryFee);
 
         if (this.totalAmount == null || this.totalAmount.compareTo(BigDecimal.ZERO) <= 0) {
@@ -69,14 +70,15 @@ public class Sale {
             SaleId id, LocalDateTime date, SaleStatus status, List<SaleItem> items,
             BigDecimal totalAmount, String observation, UserId userId, BigDecimal deliveryFee,
             String deliveryStreet,  String deliveryNumber, String deliveryCity,
-            String deliveryNeighborhood, String deliveryZipCode
+            String deliveryNeighborhood, String deliveryState, String deliveryZipCode
     ) {
         Objects.requireNonNull(totalAmount, "Persisted sale must have a total amount");
         return new SaleBuilder()
                 .id(id).date(date).status(status).items(items).observation(observation)
                 .userId(userId).deliveryFee(deliveryFee).totalAmount(totalAmount)
                 .deliveryStreet(deliveryStreet).deliveryNumber(deliveryNumber).deliveryCity(deliveryCity)
-                .deliveryNeighborhood(deliveryNeighborhood).deliveryZipCode(deliveryZipCode).build();
+                .deliveryNeighborhood(deliveryNeighborhood).deliveryState(deliveryState)
+                .deliveryZipCode(deliveryZipCode).build();
     }
 
 

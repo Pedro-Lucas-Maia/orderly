@@ -4,6 +4,7 @@ import bti.pds.dinner.auth.domain.User;
 import bti.pds.dinner.auth.infrastructure.mail.EmailSender;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 @Slf4j
@@ -11,22 +12,33 @@ import org.springframework.stereotype.Service;
 public class MailService {
     private final EmailSender emailSender;
 
-    public MailService(EmailSender emailSender) {
+    private final String frontendBaseUrl;
+    private final String brandName;
+
+    public MailService(
+            EmailSender emailSender,
+            @Value("${app.frontend.base-url:http://localhost:3000}") String frontendBaseUrl,
+            @Value("${app.brand.name:Orderly}") String brandName
+    ) {
         this.emailSender = emailSender;
+        this.frontendBaseUrl = frontendBaseUrl.endsWith("/")
+                ? frontendBaseUrl.substring(0, frontendBaseUrl.length() - 1)
+                : frontendBaseUrl;
+        this.brandName = brandName;
     }
 
     public void sendVerificationEmail(@NonNull User user, String token) {
-        String verifyLink = "http://localhost:3000/verificar?token=" + token;
+        String verifyLink = frontendBaseUrl + "/verificar?token=" + token;
         log.debug("Generated verification link for dev testing. userId={}, link={}", user.getId().uuid(), verifyLink);
-        String subject = "Confirme seu e-mail | Orderly";
+        String subject = "Confirme seu e-mail | " + brandName;
         String content = buildEmailTemplate(
                 "Confirmação de Cadastro",
-                "Bem-vindo(a) à Orderly!",
+                "Bem-vindo(a) à " + brandName + "!",
                 user.getName(),
-                "Estamos muito felizes em ter você conosco! Para começar a aproveitar nosso cardápio e gerenciar seus pedidos com total facilidade, confirme o seu endereço de e-mail clicando no botão abaixo:",
+                "Estamos muito felizes em ter você conosco! Para começar a explorar nosso catálogo e acompanhar seus pedidos sob encomenda com total facilidade, confirme o seu endereço de e-mail clicando no botão abaixo:",
                 "Verificar Minha Conta",
                 verifyLink,
-                "Se você não criou uma conta na Orderly, nenhuma ação é necessária e você pode desconsiderar esta mensagem com total segurança."
+                "Se você não criou uma conta na " + brandName + ", nenhuma ação é necessária e você pode desconsiderar esta mensagem com total segurança."
         );
 
         emailSender.sendEmail(user.getEmail(), subject, content);
@@ -34,14 +46,14 @@ public class MailService {
     }
 
     public void sendResetPasswordEmail(@NonNull User user, String token) {
-        String resetLink = "http://localhost:3000/password-reset/validate?token=" + token;
+        String resetLink = frontendBaseUrl + "/password-reset/validate?token=" + token;
         log.debug("Generated password reset link for dev testing. userId={}, link={}", user.getId().uuid(), resetLink);
-        String subject = "Redefinição de senha | Orderly";
+        String subject = "Redefinição de senha | " + brandName;
         String content = buildEmailTemplate(
                 "Recuperação de Acesso",
                 "Redefinir sua senha",
                 user.getName(),
-                "Recebemos uma solicitação para redefinir a senha de acesso à sua conta na Orderly. Para criar uma nova senha e continuar aproveitando a plataforma, basta clicar no botão abaixo:",
+                "Recebemos uma solicitação para redefinir a senha de acesso à sua conta na " + brandName + ". Para criar uma nova senha e continuar aproveitando a plataforma, basta clicar no botão abaixo:",
                 "Redefinir Minha Senha",
                 resetLink,
                 "Se você não solicitou a redefinição da sua senha, nenhuma ação é necessária. Sua senha permanecerá a mesma e sua conta continuará protegida."
@@ -66,7 +78,7 @@ public class MailService {
                 <head>
                   <meta charset="UTF-8">
                   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-                  <title>{{title}} | Orderly</title>
+                  <title>{{title}} | {{brandName}}</title>
                 </head>
                 <body style="margin: 0; padding: 0; background-color: #fbfaf9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; color: #292524;">
                   <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color: #fbfaf9; padding: 40px 16px;">
@@ -93,7 +105,7 @@ public class MailService {
                                     </svg>
                                   </td>
                                   <td style="padding-left: 12px; font-size: 20px; font-weight: 700; color: #1c1917; letter-spacing: -0.4px;">
-                                    Orderly
+                                    {{brandName}}
                                   </td>
                                 </tr>
                               </table>
@@ -161,7 +173,7 @@ public class MailService {
                           <tr>
                             <td style="background-color: #fbfaf9; border-top: 1px solid #f0eae4; padding: 18px 36px; text-align: center;">
                               <p style="margin: 0; font-size: 12px; color: #a8a29e;">
-                                © 2026 <strong>Orderly</strong> • Gestão e pedidos inteligentes
+                                © 2026 <strong>{{brandName}}</strong> • Gestão e pedidos inteligentes
                               </p>
                             </td>
                           </tr>
@@ -175,6 +187,7 @@ public class MailService {
                 """;
 
         return template
+                .replace("{{brandName}}", brandName)
                 .replace("{{title}}", heading)
                 .replace("{{badgeText}}", badgeText)
                 .replace("{{heading}}", heading)

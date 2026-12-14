@@ -22,6 +22,7 @@ public record SaleOutput(
         String deliveryNumber,
         String deliveryCity,
         String deliveryNeighborhood,
+        String deliveryState,
         String deliveryZipCode
 ) {
     public static SaleOutput from(@NonNull Sale sale) {
@@ -38,8 +39,9 @@ public record SaleOutput(
                 sale.getDeliveryFee(),
                 sale.getDeliveryStreet(),
                 sale.getDeliveryNumber(),
-                sale.getDeliveryNeighborhood(),
                 sale.getDeliveryCity(),
+                sale.getDeliveryNeighborhood(),
+                sale.getDeliveryState(),
                 sale.getDeliveryZipCode()
         );
     }

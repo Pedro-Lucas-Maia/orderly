@@ -3,6 +3,7 @@ package bti.pds.dinner.stock.domain;
 import bti.pds.dinner.stock.domain.exception.InsufficientStockException;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -11,14 +12,19 @@ import java.util.List;
 public class BurgerLotAllocationStrategy implements LotAllocationStrategy {
 
     @Override
-    public List<LotAllocation> allocate(List<StockLot> availableLots, int requiredQuantity) {
+    public boolean requiresExpiryDate() {
+        return true;
+    }
+
+    @Override
+    public List<LotAllocation> allocate(List<StockLot> availableLots, int requiredQuantity, LocalDate referenceDate) {
         if (requiredQuantity <= 0) {
             throw new IllegalArgumentException("Quantity must be greater than 0");
         }
 
         List<StockLot> ordered = availableLots.stream()
                 .sorted(Comparator
-                        .comparing(StockLot::getExpiresAt)
+                        .comparing(StockLot::getExpiresAt, Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparing(lot -> lot.getId().value()))
                 .toList();
 

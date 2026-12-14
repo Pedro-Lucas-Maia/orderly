@@ -35,8 +35,6 @@ public class DailyInsightsService {
     private final DemandForecastStrategy demandForecastStrategy;
     private final CriticalLotActionStrategy criticalLotActionStrategy;
     private final Clock clock;
-    private final int forecastWeeks;
-    private final int defaultExpiryWindowDays;
     private final int defaultHorizonDays;
 
     public DailyInsightsService(
@@ -48,8 +46,6 @@ public class DailyInsightsService {
             DemandForecastStrategy demandForecastStrategy,
             CriticalLotActionStrategy criticalLotActionStrategy,
             Clock clock,
-            @Value("${app.insights.forecast-weeks:8}") int forecastWeeks,
-            @Value("${app.insights.expiry-window-days:3}") int defaultExpiryWindowDays,
             @Value("${app.insights.horizon-days:1}") int defaultHorizonDays
     ) {
         this.storeCatalog = storeCatalog;
@@ -60,8 +56,6 @@ public class DailyInsightsService {
         this.demandForecastStrategy = demandForecastStrategy;
         this.criticalLotActionStrategy = criticalLotActionStrategy;
         this.clock = clock;
-        this.forecastWeeks = forecastWeeks;
-        this.defaultExpiryWindowDays = defaultExpiryWindowDays;
         this.defaultHorizonDays = defaultHorizonDays;
     }
 
@@ -89,7 +83,7 @@ public class DailyInsightsService {
             Integer horizonDays
     ) {
         LocalDate targetDate = date != null ? date : LocalDate.now(clock);
-        int expiryWindow = expiryWindowDays != null ? expiryWindowDays : defaultExpiryWindowDays;
+        int expiryWindow = expiryWindowDays != null ? expiryWindowDays : criticalLotActionStrategy.getDefaultWindowDays();
         int horizon = horizonDays != null ? horizonDays : defaultHorizonDays;
 
         int days = demandForecastStrategy.getHistoryLookbackDays();
@@ -115,6 +109,7 @@ public class DailyInsightsService {
 
         List<DailyInsightsOutput.ExpiringLot> expiringLots = lots.stream()
                 .filter(lot -> lot.quantity() > 0)
+                .filter(lot -> lot.expiresAt() != null)
                 .filter(lot -> !lot.expiresAt().isAfter(deadline))
                 .sorted(Comparator.comparing(StockLotSnapshot::expiresAt).thenComparing(StockLotSnapshot::lotId))
                 .map(lot -> {
@@ -127,15 +122,14 @@ public class DailyInsightsService {
                 })
                 .toList();
 
-        List<InventoryAction> actions = criticalLotActionStrategy.evaluateExpiringLots(
-                lots, items, recipes, demand, targetDate
+        List<InventoryAction> actions = criticalLotActionStrategy.evaluateCriticalLots(
+                lots, items, recipes, demand, targetDate, expiryWindow
         );
 
-        List<DailyInsightsOutput.PromotionSuggestion> promotionSuggestions = actions.stream()
-                .filter(PromotionSuggestion.class::isInstance)
-                .map(PromotionSuggestion.class::cast)
-                .map(row -> new DailyInsightsOutput.PromotionSuggestion(
-                        row.stockItemId(), row.lotId(), row.expiresAt(), row.quantityInLot(),
+        List<DailyInsightsOutput.LotAction> lotActions = actions.stream()
+                .map(row -> new DailyInsightsOutput.LotAction(
+                        row.actionType(), row.reason(), row.stockItemId(), row.lotId(),
+                        row.expiresAt(), row.receivedAt(), row.quantityInLot(),
                         row.suggestedProducts().stream().map(product -> new DailyInsightsOutput.SuggestedProduct(
                                 product.productId(), product.productName(), product.predictedQuantityToday()
                         )).toList()
@@ -153,12 +147,12 @@ public class DailyInsightsService {
                         STOCK_SCOPE_GLOBAL,
                         DailyInsightsService.DEMAND_SCOPE_STORE,
                         demandForecastStrategy.getMethodName(),
-                        forecastWeeks,
+                        demandForecastStrategy.getHistoryLookbackDays(),
                         note
                 ),
                 demand.stream().map(row -> new DailyInsightsOutput.ProductDemand(
                         row.productId(), row.productName(), row.unitPrice(), row.predictedQuantity(),
-                        row.method(), row.sampleSize(), row.confidence()
+                        row.dailyDemandRate(), row.method(), row.sampleSize(), row.confidence()
                 )).toList(),
                 purchases.stream().map(row -> new DailyInsightsOutput.PurchaseSuggestion(
                         row.stockItemId(), row.name(), row.unit(), row.currentQuantity(), row.minimumStock(),
@@ -169,7 +163,7 @@ public class DailyInsightsService {
                         row.minimumStock(), row.affectedProductIds()
                 )).toList(),
                 expiringLots,
-                promotionSuggestions
+                lotActions
         );
     }
 

@@ -40,7 +40,6 @@ public class StockItemService {
     private final LotAllocationStrategy lotAllocationStrategy;
     private final Clock clock;
     private final int adjustmentLotDays;
-    private final int reversalLotDays;
     private final int initialLotDays;
 
     public StockItemService(
@@ -52,7 +51,6 @@ public class StockItemService {
             LotAllocationStrategy lotAllocationStrategy,
             Clock clock,
             @Value("${app.stock.adjustment-lot-days:365}") int adjustmentLotDays,
-            @Value("${app.stock.reversal-lot-days:7}") int reversalLotDays,
             @Value("${app.stock.initial-lot-days:90}") int initialLotDays
     ) {
         this.stockRepository = stockRepository;
@@ -63,7 +61,6 @@ public class StockItemService {
         this.lotAllocationStrategy = lotAllocationStrategy;
         this.clock = clock;
         this.adjustmentLotDays = adjustmentLotDays;
-        this.reversalLotDays = reversalLotDays;
         this.initialLotDays = initialLotDays;
     }
 
@@ -86,7 +83,7 @@ public class StockItemService {
 
         StockItem saved = stockItemRepository.save(item);
         if (saved.getCurrentQuantity() > 0) {
-            createLot(saved.getId(), saved.getCurrentQuantity(), today().plusDays(initialLotDays));
+            createLot(saved.getId(), saved.getCurrentQuantity(), resolveDefaultExpiry(initialLotDays));
         }
         log.info("stock item created. name={}, stockItemId={}", saved.getName(), saved.getId().value());
         return toOutput(saved);
@@ -152,7 +149,7 @@ public class StockItemService {
     public StockItemOutput registerMovement(Long stockItemId, @NonNull RegisterMovementInput input) {
         var updated = switch (input.type()) {
             case ENTRADA -> addStock(findItemForUpdateOrThrow(stockItemId), input.quantity(), input.reason(), requireExpiry(input));
-            case SAIDA, PERDA -> deductFromItem(findActiveItemForUpdateOrThrow(stockItemId), input.type(), input.quantity(), input.reason());
+            case SAIDA, PERDA -> deductFromItem(findActiveItemForUpdateOrThrow(stockItemId), input.type(), input.quantity(), input.reason(), null);
             case AJUSTE -> applyAdjustment(findItemForUpdateOrThrow(stockItemId), input.quantity(), input.reason());
         };
         log.info("movement registered. stockItemId={}, movementType={}", updated.id(), input.type());
@@ -166,33 +163,47 @@ public class StockItemService {
     }
 
     @Transactional
-    public void deductStock(Long stockItemId, int quantity, String reason) {
-        var updated = deductFromItem(findActiveItemForUpdateOrThrow(stockItemId), MovementType.SAIDA, quantity, reason);
+    public void deductStock(Long stockItemId, int quantity, String reason, String referenceId) {
+        var updated = deductFromItem(findActiveItemForUpdateOrThrow(stockItemId), MovementType.SAIDA, quantity, reason, referenceId);
         log.info("stock deducted automatically. stockItemId={}, deductedQuantity={}, newBalance={}, reason={}",
                 stockItemId, quantity, updated.currentQuantity(), reason);
     }
 
     @Transactional
-    public void addStock(Long stockItemId, int quantity, String reason) {
-        var updated = addStock(
-                findItemForUpdateOrThrow(stockItemId),
-                quantity,
-                reason,
-                today().plusDays(reversalLotDays)
-        );
-        log.info("stock restored automatically. stockItemId={}, addedQuantity={}, newBalance={}, reason={}",
-                stockItemId, quantity, updated.currentQuantity(), reason);
+    public void restoreStockByReference(String referenceId, String reason) {
+        if (referenceId == null || referenceId.isBlank()) {
+            throw new IllegalArgumentException("Reference id is required");
+        }
+        if (stockMovementRepository.existsByReferenceIdAndType(referenceId, MovementType.ENTRADA)) {
+            throw new IllegalStateException("Stock already restored for reference: " + referenceId);
+        }
+        List<StockMovement> outputs = stockMovementRepository.findByReferenceIdAndType(referenceId, MovementType.SAIDA);
+        if (outputs.isEmpty()) {
+            throw new IllegalStateException("No stock output movements found for reference: " + referenceId);
+        }
+        for (StockMovement movement : outputs) {
+            StockItem item = findItemForUpdateOrThrow(movement.getStockItemId().value());
+            if (movement.getLotId() == null) {
+                throw new IllegalStateException("Movement without lot cannot be restored: " + movement.getId());
+            }
+            StockLot lot = stockLotRepository.findByIdForUpdate(movement.getLotId())
+                    .orElseThrow(() -> new IllegalStateException("Original lot not found: " + movement.getLotId().value()));
+            stockLotRepository.save(lot.restore(movement.getQuantity()));
+            stockItemRepository.save(item.applyMovement(MovementType.ENTRADA, movement.getQuantity()));
+            saveMovement(item.getId(), MovementType.ENTRADA, movement.getQuantity(), reason, lot.getId(), referenceId);
+        }
+        log.info("stock restored by reference. referenceId={}, reason={}", referenceId, reason);
     }
 
     private StockItemOutput addStock(StockItem item, int quantity, String reason, LocalDate expiresAt) {
         StockLot lot = createLot(item.getId(), quantity, expiresAt);
         StockItem updated = stockItemRepository.save(item.applyMovement(MovementType.ENTRADA, quantity));
-        saveMovement(updated.getId(), MovementType.ENTRADA, quantity, reason, lot.getId());
+        saveMovement(updated.getId(), MovementType.ENTRADA, quantity, reason, lot.getId(), null);
         return toOutput(updated);
     }
 
-    private StockItemOutput deductFromItem(StockItem item, MovementType type, int quantity, String reason) {
-        consumeLots(item, quantity, type, reason);
+    private StockItemOutput deductFromItem(StockItem item, MovementType type, int quantity, String reason, String referenceId) {
+        consumeLots(item, quantity, type, reason, referenceId);
         StockItem updated = stockItemRepository.save(item.applyMovement(type, quantity));
         return toOutput(updated);
     }
@@ -201,36 +212,32 @@ public class StockItemService {
         int current = item.getCurrentQuantity();
         if (targetQuantity > current) {
             int added = targetQuantity - current;
-            StockLot lot = createLot(item.getId(), added, today().plusDays(adjustmentLotDays));
+            StockLot lot = createLot(item.getId(), added, resolveDefaultExpiry(adjustmentLotDays));
             StockItem updated = stockItemRepository.save(item.applyMovement(MovementType.AJUSTE, targetQuantity));
-            saveMovement(updated.getId(), MovementType.AJUSTE, added, reason, lot.getId());
+            saveMovement(updated.getId(), MovementType.AJUSTE, added, reason, lot.getId(), null);
             return toOutput(updated);
         }
         if (targetQuantity < current) {
             int removed = current - targetQuantity;
-            consumeLots(item, removed, MovementType.AJUSTE, reason);
+            consumeLots(item, removed, MovementType.AJUSTE, reason, null);
             StockItem updated = stockItemRepository.save(item.applyMovement(MovementType.AJUSTE, targetQuantity));
             return toOutput(updated);
         }
-        saveMovement(item.getId(), MovementType.AJUSTE, targetQuantity, reason, null);
+        saveMovement(item.getId(), MovementType.AJUSTE, targetQuantity, reason, null, null);
         return toOutput(item);
     }
 
-    private void consumeLots(@NonNull StockItem item, int quantity, MovementType movementType, String reason) {
+    private void consumeLots(@NonNull StockItem item, int quantity, MovementType movementType, String reason, String referenceId) {
         List<StockLot> lots = stockLotRepository.findByStockItemIdForUpdate(item.getId());
-        List<LotAllocation> allocations = lotAllocationStrategy.allocate(lots, quantity);
+        List<LotAllocation> allocations = lotAllocationStrategy.allocate(lots, quantity, today());
         Map<Long, StockLot> lotsById = lots.stream()
                 .collect(Collectors.toMap(lot -> lot.getId().value(), Function.identity()));
 
         for (LotAllocation allocation : allocations) {
             StockLot lot = lotsById.get(allocation.lotId().value());
             StockLot consumed = lot.consume(allocation.quantity());
-            if (consumed.isEmpty()) {
-                stockLotRepository.delete(lot);
-            } else {
-                stockLotRepository.save(consumed);
-            }
-            saveMovement(item.getId(), movementType, allocation.quantity(), reason, allocation.lotId());
+            stockLotRepository.save(consumed);
+            saveMovement(item.getId(), movementType, allocation.quantity(), reason, allocation.lotId(), referenceId);
         }
     }
 
@@ -248,7 +255,8 @@ public class StockItemService {
             MovementType type,
             int quantity,
             String reason,
-            StockLotId lotId
+            StockLotId lotId,
+            String referenceId
     ) {
         stockMovementRepository.save(new StockMovement(
                 stockItemId,
@@ -256,15 +264,20 @@ public class StockItemService {
                 quantity,
                 LocalDateTime.now(clock),
                 reason,
-                lotId
+                lotId,
+                referenceId
         ));
     }
 
     private LocalDate requireExpiry(RegisterMovementInput input) {
-        if (input.expiresAt() == null) {
+        if (lotAllocationStrategy.requiresExpiryDate() && input.expiresAt() == null) {
             throw new MissingLotExpiryException();
         }
         return input.expiresAt();
+    }
+
+    private LocalDate resolveDefaultExpiry(int days) {
+        return lotAllocationStrategy.requiresExpiryDate() ? today().plusDays(days) : null;
     }
 
     private LocalDate today() {
@@ -317,7 +330,7 @@ public class StockItemService {
                 lot.getQuantity(),
                 lot.getExpiresAt(),
                 lot.getReceivedAt(),
-                ChronoUnit.DAYS.between(today, lot.getExpiresAt())
+                lot.getExpiresAt() != null ? ChronoUnit.DAYS.between(today, lot.getExpiresAt()) : null
         );
     }
 }

@@ -22,6 +22,7 @@ public record SaleResponse(
     String deliveryNumber,
     String deliveryCity,
     String deliveryNeighborhood,
+    String deliveryState,
     String deliveryZipCode
 ) 
 {
@@ -42,6 +43,7 @@ public record SaleResponse(
                 output.deliveryNumber(),
                 output.deliveryCity(),
                 output.deliveryNeighborhood(),
+                output.deliveryState(),
                 output.deliveryZipCode()
         );
     }

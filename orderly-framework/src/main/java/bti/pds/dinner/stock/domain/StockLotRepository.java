@@ -6,8 +6,8 @@ import java.util.Optional;
 public interface StockLotRepository {
     StockLot save(StockLot stockLot);
     Optional<StockLot> findById(StockLotId id);
+    Optional<StockLot> findByIdForUpdate(StockLotId id);
     List<StockLot> findByStockItemIdForUpdate(StockItemId stockItemId);
     List<StockLot> findByStockItemId(StockItemId stockItemId);
     List<StockLot> findAll();
-    void delete(StockLot stockLot);
 }

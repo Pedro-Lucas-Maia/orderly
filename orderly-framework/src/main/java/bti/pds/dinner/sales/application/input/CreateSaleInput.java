@@ -11,6 +11,7 @@ public record CreateSaleInput(
         String deliveryNumber,
         String deliveryCity,
         String deliveryNeighborhood,
+        String deliveryState,
         String deliveryZipCode
 ) {
 }

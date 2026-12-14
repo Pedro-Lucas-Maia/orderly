@@ -45,6 +45,7 @@ public class SaleService {
         Address address = Address.builder()
                 .street(input.deliveryStreet())
                 .number(input.deliveryNumber())
+                .state(input.deliveryState())
                 .city(input.deliveryCity())
                 .neighborhood(input.deliveryNeighborhood())
                 .zipCode(input.deliveryZipCode())
@@ -61,7 +62,7 @@ public class SaleService {
 
         Map<Long, Integer> totalConsumption = calculateTotalConsumption(input.items());
         validateStockAvailability(totalConsumption);
-        deductStock(totalConsumption, "Sale #" + sale.getId().uuid());
+        deductStock(totalConsumption, "Sale #" + sale.getId().uuid(), sale.getId().uuid().toString());
         return SaleOutput.from(saleRepository.save(sale));
     }
 
@@ -132,9 +133,9 @@ public class SaleService {
         }
     }
 
-    private void deductStock(Map<Long, Integer> totalConsumption, String reason) {
+    private void deductStock(Map<Long, Integer> totalConsumption, String reason, String referenceId) {
         for (Map.Entry<Long, Integer> entry : totalConsumption.entrySet()) {
-            stockRepository.deductStock(entry.getKey(), entry.getValue(), reason);
+            stockRepository.deductStock(entry.getKey(), entry.getValue(), reason, referenceId);
         }
     }
 }

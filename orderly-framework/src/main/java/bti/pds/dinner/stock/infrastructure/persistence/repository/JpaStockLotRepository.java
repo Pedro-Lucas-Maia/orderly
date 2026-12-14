@@ -31,6 +31,11 @@ public class JpaStockLotRepository implements StockLotRepository {
     }
 
     @Override
+    public Optional<StockLot> findByIdForUpdate(@NonNull StockLotId id) {
+        return repository.findByIdForUpdate(id.value()).map(StockLotEntity::toDomain);
+    }
+
+    @Override
     public List<StockLot> findByStockItemIdForUpdate(@NonNull StockItemId stockItemId) {
         return repository.findByStockItemIdForUpdate(stockItemId.value()).stream()
                 .map(StockLotEntity::toDomain)
@@ -39,7 +44,7 @@ public class JpaStockLotRepository implements StockLotRepository {
 
     @Override
     public List<StockLot> findByStockItemId(@NonNull StockItemId stockItemId) {
-        return repository.findByStockItemIdOrderByExpiresAtAscIdAsc(stockItemId.value()).stream()
+        return repository.findOpenByStockItemId(stockItemId.value()).stream()
                 .map(StockLotEntity::toDomain)
                 .toList();
     }
@@ -49,10 +54,5 @@ public class JpaStockLotRepository implements StockLotRepository {
         List<StockLotEntity> lots = new ArrayList<>();
         repository.findAll().forEach(lots::add);
         return lots.stream().map(StockLotEntity::toDomain).toList();
-    }
-
-    @Override
-    public void delete(StockLot stockLot) {
-        repository.delete(StockLotEntity.from(stockLot));
     }
 }

@@ -8,4 +8,6 @@ public interface StockMovementRepository {
     Optional<StockMovement> findById(StockMovementId id);
     List<StockMovement> findByStockItemId(StockItemId stockItemId);
     List<StockMovement> findAll();
+    List<StockMovement> findByReferenceIdAndType(String referenceId, MovementType type);
+    boolean existsByReferenceIdAndType(String referenceId, MovementType type);
 }

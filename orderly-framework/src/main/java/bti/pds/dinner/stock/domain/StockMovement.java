@@ -3,6 +3,7 @@ package bti.pds.dinner.stock.domain;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
+import org.jspecify.annotations.Nullable;
 
 import java.time.LocalDateTime;
 
@@ -17,6 +18,7 @@ public class StockMovement {
     private LocalDateTime occurredAt;
     private String reason;
     private StockLotId lotId;
+    private @Nullable String referenceId;
 
     public StockMovement(
             StockItemId stockItemId,
@@ -36,6 +38,19 @@ public class StockMovement {
             String reason,
             StockLotId lotId
     ) {
+        this(stockItemId, type, quantity, occurredAt, reason, lotId, null);
+    }
+
+    public StockMovement(
+            StockItemId stockItemId,
+            MovementType type,
+            int quantity,
+            LocalDateTime occurredAt,
+            String reason,
+            StockLotId lotId,
+            @Nullable String referenceId
+    ) {
+        this.referenceId = referenceId;
         this.id = null;
         this.stockItemId = stockItemId;
         this.type = type;

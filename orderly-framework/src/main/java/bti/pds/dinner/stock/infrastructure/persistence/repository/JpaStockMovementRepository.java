@@ -1,13 +1,9 @@
 package bti.pds.dinner.stock.infrastructure.persistence.repository;
 
+import bti.pds.dinner.stock.domain.*;
+import bti.pds.dinner.stock.infrastructure.persistence.entity.StockMovementEntity;
 import org.jspecify.annotations.NonNull;
 import org.springframework.stereotype.Repository;
-
-import bti.pds.dinner.stock.domain.StockItemId;
-import bti.pds.dinner.stock.domain.StockMovement;
-import bti.pds.dinner.stock.domain.StockMovementId;
-import bti.pds.dinner.stock.domain.StockMovementRepository;
-import bti.pds.dinner.stock.infrastructure.persistence.entity.StockMovementEntity;
 
 import java.util.List;
 import java.util.Optional;
@@ -45,5 +41,18 @@ public class JpaStockMovementRepository implements StockMovementRepository {
                 .stream()
                 .map(StockMovementEntity::toDomain)
                 .toList();
+    }
+
+    @Override
+    public List<StockMovement> findByReferenceIdAndType(String referenceId, MovementType type) {
+        return repository.findByReferenceIdAndType(referenceId, type)
+                .stream()
+                .map(StockMovementEntity::toDomain)
+                .toList();
+    }
+
+    @Override
+    public boolean existsByReferenceIdAndType(String referenceId, MovementType type) {
+        return repository.existsByReferenceIdAndType(referenceId, type);
     }
 }

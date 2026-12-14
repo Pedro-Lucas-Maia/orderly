@@ -21,7 +21,7 @@ public class StockLot {
     public StockLot(StockItemId stockItemId, int quantity, LocalDate expiresAt, LocalDateTime receivedAt) {
         this.id = null;
         this.stockItemId = Objects.requireNonNull(stockItemId, "Stock item is required");
-        this.expiresAt = Objects.requireNonNull(expiresAt, "Expiry date is required");
+        this.expiresAt = expiresAt;
         this.receivedAt = Objects.requireNonNull(receivedAt, "Received at is required");
         this.quantity = requirePositiveQuantity(quantity);
     }
@@ -37,6 +37,19 @@ public class StockLot {
                 .id(this.id)
                 .stockItemId(this.stockItemId)
                 .quantity(this.quantity - amount)
+                .expiresAt(this.expiresAt)
+                .receivedAt(this.receivedAt)
+                .build();
+    }
+
+    public StockLot restore(int amount) {
+        if (amount <= 0) {
+            throw new IllegalArgumentException("Quantity must be greater than 0");
+        }
+        return StockLot.builder()
+                .id(this.id)
+                .stockItemId(this.stockItemId)
+                .quantity(this.quantity + amount)
                 .expiresAt(this.expiresAt)
                 .receivedAt(this.receivedAt)
                 .build();

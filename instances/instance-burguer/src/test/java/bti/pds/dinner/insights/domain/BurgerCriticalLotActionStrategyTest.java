@@ -18,9 +18,9 @@ class BurgerCriticalLotActionStrategyTest {
         BurgerCriticalLotActionStrategy strategy = new BurgerCriticalLotActionStrategy();
 
         var demand = List.of(
-                new ProductDemand(1L, "Classic Burger", new BigDecimal("28.90"), 15, METHOD, 8, ForecastConfidence.HIGH),
-                new ProductDemand(2L, "Bacon Supreme", new BigDecimal("34.90"), 8, METHOD, 8, ForecastConfidence.HIGH),
-                new ProductDemand(3L, "Cheeseburger", new BigDecimal("34.90"), 15, METHOD, 8, ForecastConfidence.HIGH)
+                new ProductDemand(1L, "Classic Burger", new BigDecimal("28.90"), 15, 15.0, METHOD, 8, ForecastConfidence.HIGH),
+                new ProductDemand(2L, "Bacon Supreme", new BigDecimal("34.90"), 8, 8.0, METHOD, 8, ForecastConfidence.HIGH),
+                new ProductDemand(3L, "Cheeseburger", new BigDecimal("34.90"), 15, 15.0, METHOD, 8, ForecastConfidence.HIGH)
         );
         var recipes = List.of(
                 new RecipeLine(1L, 3L, 2),
@@ -28,15 +28,20 @@ class BurgerCriticalLotActionStrategyTest {
                 new RecipeLine(3L, 3L, 1)
         );
         var items = List.of(new StockItemSnapshot(3L, "Queijo Prato", "UNIDADE", 100, 20));
-        var lots = List.of(new StockLotSnapshot(42L, 3L, 30, LocalDate.of(2026, 4, 2)));
+        var lots = List.of(new StockLotSnapshot(
+                42L,
+                3L,
+                30,
+                LocalDate.of(2026, 4, 2),
+                LocalDate.of(2026, 3, 2).atStartOfDay()));
 
-        List<InventoryAction> actions = strategy.evaluateExpiringLots(
-                lots, items, recipes, demand, LocalDate.of(2026, 3, 31)
+        List<InventoryAction> actions = strategy.evaluateCriticalLots(
+                lots, items, recipes, demand, LocalDate.of(2026, 3, 31), 3
         );
 
         assertEquals(1, actions.size());
-        assertTrue(actions.getFirst() instanceof PromotionSuggestion);
-        var suggestion = (PromotionSuggestion) actions.getFirst();
+                var suggestion = actions.getFirst();
+        assertEquals("EXPIRY_PROMOTION", suggestion.actionType());
         assertEquals(42L, suggestion.lotId());
         assertEquals(30, suggestion.quantityInLot());
 
@@ -50,22 +55,37 @@ class BurgerCriticalLotActionStrategyTest {
     void expiryIgnoresLotsOutsideWindowAndZeroQuantity() {
         BurgerCriticalLotActionStrategy strategy = new BurgerCriticalLotActionStrategy();
 
-        var demand = List.of(new ProductDemand(1L, "Classic Burger", new BigDecimal("28.90"), 15, METHOD, 8, ForecastConfidence.HIGH));
+        var demand = List.of(new ProductDemand(1L, "Classic Burger", new BigDecimal("28.90"), 15, 15.0, METHOD, 8, ForecastConfidence.HIGH));
         var recipes = List.of(new RecipeLine(1L, 3L, 2));
         var items = List.of(new StockItemSnapshot(3L, "Queijo", "UNIDADE", 100, 20));
         var lots = List.of(
-                new StockLotSnapshot(1L, 3L, 10, LocalDate.of(2026, 4, 10)), // outside 3-day window
-                new StockLotSnapshot(2L, 3L, 0, LocalDate.of(2026, 4, 1)),   // zero quantity
-                new StockLotSnapshot(3L, 3L, 5, LocalDate.of(2026, 3, 30))   // already expired / in window
+                new StockLotSnapshot(
+                        1L,
+                        3L,
+                        10,
+                        LocalDate.of(2026, 4, 10),
+                        LocalDate.of(2026, 3, 10).atStartOfDay()), // outside 3-day window
+                new StockLotSnapshot(
+                        2L,
+                        3L,
+                        0,
+                        LocalDate.of(2026, 4, 1),
+                        LocalDate.of(2026, 3, 1).atStartOfDay()),   // zero quantity
+                new StockLotSnapshot(
+                        3L,
+                        3L,
+                        5,
+                        LocalDate.of(2026, 3, 30),
+                        LocalDate.of(2026, 3, 30).atStartOfDay())   // already expired / in window
         );
 
-        List<InventoryAction> actions = strategy.evaluateExpiringLots(
-                lots, items, recipes, demand, LocalDate.of(2026, 3, 31)
+        List<InventoryAction> actions = strategy.evaluateCriticalLots(
+                lots, items, recipes, demand, LocalDate.of(2026, 3, 31), 3
         );
 
         assertEquals(1, actions.size());
-        assertTrue(actions.getFirst() instanceof PromotionSuggestion);
-        var suggestion = (PromotionSuggestion) actions.getFirst();
+                var suggestion = actions.getFirst();
+        assertEquals("EXPIRY_PROMOTION", suggestion.actionType());
         assertEquals(3L, suggestion.lotId());
     }
 
@@ -73,16 +93,21 @@ class BurgerCriticalLotActionStrategyTest {
     void handlesLotsWithItemsNotUsedInRecipes() {
         BurgerCriticalLotActionStrategy strategy = new BurgerCriticalLotActionStrategy();
 
-        var lots = List.of(new StockLotSnapshot(10L, 99L, 12, LocalDate.of(2026, 4, 1)));
+        var lots = List.of(new StockLotSnapshot(
+                10L,
+                99L,
+                12,
+                LocalDate.of(2026, 4, 1),
+                LocalDate.of(2026, 3, 1).atStartOfDay()));
         var items = List.of(new StockItemSnapshot(99L, "Item Avulso", "UNIDADE", 12, 5));
 
-        List<InventoryAction> actions = strategy.evaluateExpiringLots(
-                lots, items, List.of(), List.of(), LocalDate.of(2026, 3, 31)
+        List<InventoryAction> actions = strategy.evaluateCriticalLots(
+                lots, items, List.of(), List.of(), LocalDate.of(2026, 3, 31), 3
         );
 
         assertEquals(1, actions.size());
-        assertTrue(actions.getFirst() instanceof PromotionSuggestion);
-        var suggestion = (PromotionSuggestion) actions.getFirst();
+                var suggestion = actions.getFirst();
+        assertEquals("EXPIRY_PROMOTION", suggestion.actionType());
         assertEquals(10L, suggestion.lotId());
         assertTrue(suggestion.suggestedProducts().isEmpty());
     }
