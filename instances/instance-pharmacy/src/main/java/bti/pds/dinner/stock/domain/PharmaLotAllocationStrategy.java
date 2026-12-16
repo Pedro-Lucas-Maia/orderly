@@ -1,6 +1,7 @@
 package bti.pds.dinner.stock.domain;
 
 import bti.pds.dinner.stock.domain.exception.InsufficientStockException;
+import bti.pds.dinner.stock.domain.exception.LotAllocationPolicyException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -42,6 +43,13 @@ public class PharmaLotAllocationStrategy implements LotAllocationStrategy {
             throw new IllegalArgumentException("Quantity must be greater than 0");
         }
 
+        int totalAvailable = availableLots.stream()
+                .mapToInt(StockLot::getQuantity)
+                .sum();
+        if (totalAvailable < requiredQuantity) {
+            throw new InsufficientStockException("Insufficient stock lots to allocate quantity: " + requiredQuantity);
+        }
+
         LocalDate minimumValidExpiry = referenceDate.plusDays(treatmentMarginDays);
 
         StockLot selectedLot = availableLots.stream()
@@ -51,7 +59,7 @@ public class PharmaLotAllocationStrategy implements LotAllocationStrategy {
                 .min(Comparator
                         .comparing(StockLot::getExpiresAt)
                         .thenComparing(lot -> lot.getId().value()))
-                .orElseThrow(() -> new InsufficientStockException(
+                .orElseThrow(() -> new LotAllocationPolicyException(
                         "No single eligible stock lot with expiry after " + minimumValidExpiry
                                 + " to allocate quantity: " + requiredQuantity
                 ));

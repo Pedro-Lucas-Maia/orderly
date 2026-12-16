@@ -1,6 +1,7 @@
 package bti.pds.dinner.stock.domain;
 
 import bti.pds.dinner.stock.domain.exception.InsufficientStockException;
+import bti.pds.dinner.stock.domain.exception.LotAllocationPolicyException;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
@@ -65,19 +66,27 @@ class PharmaLotAllocationStrategyTest {
     }
 
     @Test
-    void throwsWhenAllLotsExpireWithinTreatmentMargin() {
+    void throwsPolicyExceptionWhenAllLotsExpireWithinTreatmentMargin() {
         StockLot lot1 = lot(1L, 50, TODAY.plusDays(15));
         StockLot lot2 = lot(2L, 50, TODAY.plusDays(30));
 
-        assertThrows(InsufficientStockException.class, () -> strategy.allocate(List.of(lot1, lot2), 10, TODAY));
+        assertThrows(LotAllocationPolicyException.class, () -> strategy.allocate(List.of(lot1, lot2), 10, TODAY));
     }
 
     @Test
-    void throwsWhenQuantityRequiresSplittingAcrossMultipleLots() {
+    void throwsPolicyExceptionWhenQuantityRequiresSplittingAcrossMultipleLots() {
         StockLot lot1 = lot(1L, 10, TODAY.plusDays(45));
         StockLot lot2 = lot(2L, 10, TODAY.plusDays(60));
 
-        assertThrows(InsufficientStockException.class, () -> strategy.allocate(List.of(lot1, lot2), 15, TODAY));
+        assertThrows(LotAllocationPolicyException.class, () -> strategy.allocate(List.of(lot1, lot2), 15, TODAY));
+    }
+
+    @Test
+    void throwsInsufficientStockWhenTotalQuantityAcrossLotsIsInsufficient() {
+        StockLot lot1 = lot(1L, 5, TODAY.plusDays(45));
+        StockLot lot2 = lot(2L, 4, TODAY.plusDays(60));
+
+        assertThrows(InsufficientStockException.class, () -> strategy.allocate(List.of(lot1, lot2), 10, TODAY));
     }
 
     @Test
