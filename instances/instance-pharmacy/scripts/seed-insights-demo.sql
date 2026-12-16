@@ -88,7 +88,7 @@ INSERT INTO stores (
     address_street, address_number, address_neighborhood, address_city, address_zip_code
 )
 VALUES (
-    1, 'Orderly Pharma', '08:00:00', '20:00:00',
+    1, 'Orderly Pharma', '00:00:00', '00:00:00',
     10, false, 'ABERTA',
     'Av. Prudente de Morais', '1450', 'Tirol', 'Natal', '59020-400'
 )

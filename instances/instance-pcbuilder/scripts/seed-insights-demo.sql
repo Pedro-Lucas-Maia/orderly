@@ -84,7 +84,7 @@ INSERT INTO stores (
     address_street, address_number, address_neighborhood, address_city, address_zip_code
 )
 VALUES (
-    1, 'Orderly Custom Rigs', '09:00:00', '19:00:00',
+    1, 'Orderly Custom Rigs', '00:00:00', '00:00:00',
     6, false, 'ABERTA',
     'Av. Senador Salgado Filho', '2234', 'Candelária', 'Natal', '59064-900'
 )
