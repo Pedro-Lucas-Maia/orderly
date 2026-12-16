@@ -536,6 +536,12 @@ INSERT INTO stock_lots (stock_item_id, quantity, expires_at, received_at) VALUES
 (11, 520,  CURRENT_DATE + INTERVAL '365 days', NOW() - INTERVAL '15 days'),
 (12, 2400, CURRENT_DATE + INTERVAL '120 days', NOW() - INTERVAL '10 days');
 
+-- Lotes regulares para os demais insumos do catálogo expandido (IDs > 12)
+INSERT INTO stock_lots (stock_item_id, quantity, expires_at, received_at)
+SELECT id, current_quantity, CURRENT_DATE + INTERVAL '180 days', NOW() - INTERVAL '10 days'
+FROM stock_items
+WHERE id > 12 AND current_quantity > 0;
+
 -- ============================================================================
 -- 7. ATUALIZAÇÃO DAS SEQUÊNCIAS
 -- ============================================================================
