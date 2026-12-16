@@ -16,7 +16,7 @@
     <packaging>pom</packaging>
     <modules>
         <module>orderly-framework</module>
-        <module>instances/instance-burguer</module>
+        <module>instances/instance-burger</module>
         <module>instances/instance-pharmacy</module>
         <module>instances/instance-pcbuilder</module>
     </modules>

@@ -184,7 +184,7 @@ Extrair as regras de negócio engessadas da Fase 1 para interfaces polimórficas
   }
   ```
 - [x] Refatorar `DailyInsightsService` para orquestrar o fluxo (*Template Method*): consultar o histórico usando a janela da `DemandForecastStrategy`, executar `demandForecastStrategy.forecast(...)`, calcular sugestões de compra e estoque crítico, e delegar a análise de lotes para `criticalLotActionStrategy.evaluate(...)`.
-- [x] Mover `DemandForecastCalculator` (média por dia da semana) e `ExpiryPromotionCalculator` (sugestão de promoção de vencimento) para `instances/instance-burguer` como `BurgerDemandForecastStrategy` e `BurgerCriticalLotActionStrategy`.
+- [x] Mover `DemandForecastCalculator` (média por dia da semana) e `ExpiryPromotionCalculator` (sugestão de promoção de vencimento) para `../instances/instance-burger` como `BurgerDemandForecastStrategy` e `BurgerCriticalLotActionStrategy`.
 
 #### 🔥 Hot Spot 4: Capacidade Produtiva e Aceite Operacional (`store`) — Padrão *Template Method*
 
@@ -219,7 +219,7 @@ Extrair as regras de negócio engessadas da Fase 1 para interfaces polimórficas
 
 Adaptar o sistema atual da Fase 1 para se comportar como a primeira aplicação consumidora do framework.
 
-- [x] **Passo 4.1 — Criar o módulo `instances/instance-burguer`:**
+- [x] **Passo 4.1 — Criar o módulo `../instances/instance-burger`:**
   - Configurar `pom.xml` importando `orderly-framework`.
   - Criar a classe principal `@SpringBootApplication public class BurgerApplication { ... }`.
   - Configurar `application.properties`:

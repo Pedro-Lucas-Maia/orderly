@@ -48,7 +48,7 @@ orderly/                              <-- Raiz do projeto
 ## 3. Principais Mudanças e o Porquê de Cada Uma
 
 ### A. O Framework não "roda" sozinho, quem roda é a Instância
-- **O que mudou:** A classe `DinnerApplication.java` saiu do framework e foi para `instances/instance-burguer/BurgerApplication.java`.
+- **O que mudou:** A classe `DinnerApplication.java` saiu do framework e foi para `../instances/instance-burger`.
 - **Por quê?** O framework é apenas uma biblioteca (`.jar`). Ele não tem servidor embutido ligado. Quem sobe o Tomcat e o Spring Boot é cada aplicação cliente individualmente.
 
 ### B. Convenção sobre Configuração (`application.properties`)
@@ -84,7 +84,7 @@ Tudo continua muito simples pelo terminal da raiz:
    docker compose up -d
    ```
 3. **Executar a Hamburgueria:**
-   - Pela IDE: basta rodar o `main` da classe `instances/instance-burguer/.../BurgerApplication.java`.
+   - Pela IDE: basta rodar o `main` da classe `../instances/instance-burger`.
    - Ou pelo terminal:
      ```bash
      ./mvnw spring-boot:run -pl instances/instance-burguer
