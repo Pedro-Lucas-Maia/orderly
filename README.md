@@ -1,6 +1,6 @@
-# Orderly 🍽️
+# Orderly Framework 🛠️
 
-> Plataforma de Gestão Operacional e Inteligência para Restaurantes e Food Service.
+> Framework de Aplicação *Gray-Box* para Gestão Operacional, Rastreabilidade de Lotes e Inteligência Determinística em E-Commerces Sob Demanda (*Make-to-Order*).
 
 ---
 
@@ -21,74 +21,124 @@
 
 ## 📌 Visão Geral do Sistema
 
-O **Orderly** é uma solução backend completa desenvolvida para suprir as necessidades operacionais e estratégicas do segmento de alimentação comercial (restaurantes, cozinhas industriais e delivery). 
+O **Orderly** evoluiu de uma aplicação vertical de *food service* para um **Framework de Aplicação Orientado a Domínio (*Gray-Box Framework*)**, projetado para sustentar operações de e-commerce sob demanda (*Make-to-Order*) baseadas na transformação ou composição de insumos.
 
-O sistema integra a gestão de múltiplas lojas físicas, catálogo de produtos com ficha técnica de insumos, controle de estoque rastreado por lotes e política de validade, processamento de pedidos/vendas e um motor analítico que gera briefings diários e relatórios financeiros/operacionais de alta performance.
+O sistema abstrai todo o ciclo operacional compartilhado por esse segmento — gestão de catálogo com ficha técnica (*Bill of Materials* / receitas), controle de estoque rastreado por lotes, carrinho e *checkout*, ciclo de vida de pedidos, controle dinâmico de capacidade operacional da unidade, motor determinístico de *insights* diários e relatórios analíticos — separando rigorosamente **Pontos Fixos (*Frozen Spots*)** de **Pontos Variáveis (*Hot Spots*)** em uma estrutura **Maven Multi-Módulo**:
+
+```text
+orderly/
+├── orderly-framework/                 # 📦 NÚCLEO DO FRAMEWORK (Frozen Spots + Contratos de Hot Spots)
+│   └── src/main/
+│       ├── java/bti/pds/dinner/       # Bounded Contexts, Template Methods, Segurança e Observabilidade
+│       └── resources/
+│           ├── orderly-defaults.properties
+│           ├── env/                   # Chaves RSA (app.key / app.pub) compartilhadas
+│           └── db/migration/          # Migrations estruturais do Flyway (V1..V21)
+│
+├── instances/                         # 🚀 INSTÂNCIAS DE APLICAÇÃO (Executáveis Spring Boot)
+│   ├── instance-burger/               # Instância 1: Orderly Burger (Hamburgueria Delivery)
+│   ├── instance-pharmacy/             # Instância 2: Orderly Pharma (Farmácia de Manipulação)
+│   └── instance-pcbuilder/            # Instância 3: Orderly Custom Rigs (Montadora de PCs)
+│
+├── scripts/init-databases.sql         # Criação automática dos 3 bancos lógicos no PostgreSQL
+├── compose.yaml                       # PostgreSQL Multi-DB + Redis + Stack Grafana OTel-LGTM
+└── pom.xml                            # POM Pai agregador (Java 25 + Spring Boot 4.1)
+```
+
+---
+
+## 🚀 Instâncias do Framework
+
+Para validar a flexibilidade e o reuso arquitetural do `orderly-framework`, três aplicações completas de domínios distintos foram instanciadas sobre o mesmo núcleo, podendo ser executadas **simultaneamente** no mesmo ambiente local sem colisão de portas, dados ou sessão:
+
+| Instância (Módulo) | Marca (`app.brand.name`) | Domínio de Negócio | Porta | Database PostgreSQL | Redis DB | Cookie JWT |
+| :--- | :--- | :--- | :---: | :--- | :---: | :--- |
+| `instances/instance-burger` | **Orderly Burger** | Gastronomia e Hamburgueria Delivery | `8080` | `orderly_burger` | `0` | `orderly_burger_token` |
+| `instances/instance-pharmacy` | **Orderly Pharma** | Farmácia de Manipulação Magistral | `8081` | `orderly_pharma` | `1` | `orderly_pharma_token` |
+| `instances/instance-pcbuilder` | **Orderly Custom Rigs** | Montagem de PCs Customizados | `8082` | `orderly_pc` | `2` | `orderly_pcbuilder_token` |
+
+---
+
+## 🔥 Pontos Variáveis (*Hot Spots*) e Matriz de Especialização
+
+O Orderly caracteriza-se como um **Framework *Gray-Box*** por combinar:
+- **Composição *Black-Box* (Padrão *Strategy*):** Interfaces de domínio injetadas nos serviços do núcleo para algoritmos cuja natureza varia radicalmente entre verticais (alocação de lotes, consumo/cancelamento, precificação, previsão de demanda e ação sobre lotes críticos).
+- **Herança *White-Box* (Padrão *Template Method*):** Classe abstrata `StoreCapacityPolicy`, que preserva o esqueleto invariante de decisão de disponibilidade da loja (`FECHADA` $\rightarrow$ *hook* de requisitos operacionais $\rightarrow$ pausa automática $\rightarrow$ `cargaAtual >= capacidadeEfetiva`) e delega os cálculos específicos às subclasses.
+
+Todos os **6 Hot Spots** residem estritamente dentro de seus respectivos *Bounded Contexts*, sem acoplamento cruzado entre módulos:
+
+| Hot Spot (Módulo / Padrão) | 🍔 `instance-burger` | 💊 `instance-pharmacy` | 🖥️ `instance-pcbuilder` |
+| :--- | :--- | :--- | :--- |
+| **`LotAllocationStrategy`**<br>(`stock` · *Strategy*) | **FEFO Tradicional:** consome primeiro os lotes mais próximos do vencimento, permitindo fracionar entre múltiplos lotes. | **FEFO Sanitário + Lote Único:** exige validade superior à margem de tratamento (`+30 dias`) e proíbe fracionamento entre lotes distintos (`LotAllocationPolicyException`). | **FIFO Contábil:** aloca pela ordem cronológica de entrada (`receivedAt`), dispensando data de validade (`requiresExpiryDate = false`). |
+| **`SaleConsumptionStrategy`**<br>(`sales` · *Strategy*) | Cancela e estorna apenas em `PENDENTE` (bloqueia cancelamento com pedido `EM_PREPARO` na chapa); perda técnica de `0%`. | Cancela e estorna apenas em `PENDENTE`; aplica **fator de perda técnica de `+5%` (`0.05`)** na manipulação/encapsulamento. | Permite cancelamento reversível em `PENDENTE` e `EM_PREPARO` (bancada), **estornando 100% das peças intactas** ao estoque; perda de `0%`. |
+| **`OrderPricingStrategy`**<br>(`sales` · *Strategy*) | Preço de cardápio dos itens + frete tabelado por bairros de Natal/RN. | Custo das fórmulas + taxa técnica de manipulação por item (`R$ 12,00`) + frete local com adicional térmico (`R$ 8,00`). | Soma dos componentes + mão de obra de montagem/*stress test* (`R$ 250,00`/máquina) + seguro *ad valorem* (`1,5%`) + frete nacional por faixa de CEP. |
+| **`DemandForecastStrategy`**<br>(`insights` · *Strategy*) | **Média por Dia da Semana (`WEEKDAY_AVERAGE`):** janela de 8 semanas do mesmo dia da semana, contabilizando dias com zero venda. | **Média Móvel Contínua:** projeção diária suavizada sobre janela corrida dos últimos 30 dias. | **Projeção por *Lead Time*:** demanda projetada para cobrir o horizonte de reposição de hardware (14 dias sobre histórico de 60 dias). |
+| **`CriticalLotActionStrategy`**<br>(`insights` · *Strategy*) | Sugere **promoções comerciais no cardápio** para escoar insumos perecíveis vencendo em até 3 dias. | Emite alerta de **quarentena e descarte sanitário** (`SANITARY_QUARANTINE`, janela de 30 dias), vedando promoções de medicamentos. | Detecta ***Aging Stock*** (componentes parados há mais de 90 dias) e sugere **Kits / *Bundles* de Upgrade**. |
+| **`StoreCapacityPolicy`**<br>(`store` · *Template Method*) | Carga direta `1:1` de pedidos ativos na cozinha frente ao limite `maxOrdersInProgress`. | Exige cobertura do **Farmacêutico RT** (`08:00–20:00`) fora da janela de **sanitização** (`12:00–13:00`) e aplica margem sanitária de `80%` nas cabines. | Pondera carga em **horas-homem** (`4h`/máquina) frente às horas disponíveis por bancada técnica (`8h`/turno, com redução próximo ao fechamento). |
 
 ---
 
 ## 🎯 Destaques de Design e Arquitetura de Software
 
-O foco central da disciplina de **Projeto Detalhado de Software** foi exercitar padrões avançados de design, manutenibilidade, separação estrita de responsabilidades e desacoplamento. Os principais destaques técnicos do projeto incluem:
+Além da estrutura de reutilização do framework, o núcleo (`orderly-framework`) aplica padrões rigorosos de engenharia de software:
 
-### 1. Módulo de Insights: Previsão Determinística e Calculadoras Puras
-Em vez de depender de modelos externos ou abordagens probabilísticas opacas, o módulo de inteligência do Orderly implementa um **motor determinístico de tomada de decisão operacional**:
-- **Previsão de Demanda Semanal:** Analisa um histórico de 8 semanas, calculando médias do mesmo dia da semana e considerando explicitamente dias sem vendas (evitando inflar projeções).
-- **Consumo e Reposição com FEFO (*First Expired, First Out*):** Identifica lotes próximos do vencimento, sugerindo itens para promoções ativas e gerando listas de compras prioritárias de insumos.
-- **Isolamento de Domínio:** As regras residem em calculadoras puras (`DemandForecastCalculator`, `PurchaseSuggestionCalculator`, `ExpiryPromotionCalculator`, `CriticalStockCalculator`), desacopladas de frameworks e 100% testáveis sem necessidade de banco de dados.
-- Para detalhes matemáticos e de contrato, consulte os documentos em [`docs/insights/`](file:///home/pedro/IdeaProjects/orderly/docs/insights/).
+### 1. DDD, Clean Architecture e Domínio Rico
+- Cada módulo é dividido em **`domain`**, **`application`** e **`infrastructure`**, respeitando a Regra de Dependência (o domínio não depende de Spring Web, JPA ou detalhes externos).
+- Entidades ricas encapsulam suas próprias invariantes de negócio sem exposição indiscriminada de *setters*, comunicando-se com a camada externa por objetos `Input`/`Output`.
 
-### 2. Módulo de Autenticação: Domínio Rico e Arquitetura Orientada a Eventos
-- **Arquitetura Orientada a Eventos:** Processos secundários (como envio de e-mails transacionais de boas-vindas e tokens de recuperação de senha) são disparados por meio de Eventos de Domínio (`OnUserRegisteredEvent`, `OnPasswordResetedEvent`). Listeners na camada de infraestrutura (`UserRegistrationListener`, `PasswordResetListener`) interceptam os eventos e orquestram a comunicação com o serviço externo ([Resend API](https://resend.com/)), mantendo o fluxo de negócio desacoplado do meio de envio.
-- **Domínio Rico vs. Anêmico:** Entidades de domínio encapsulam suas próprias invariantes e regras de validação, sem exposição indiscriminada de *setters*.
-- **Segurança Criptográfica Assimétrica:** Autenticação stateless via JWT assinada com par de chaves RSA de 2048 bits (PKCS#8), garantindo isolamento criptográfico entre a emissão e a validação de credenciais.
+### 2. Autenticação Multi-Instância e Arquitetura Orientada a Eventos
+- **Segurança Criptográfica Assimétrica:** Autenticação *stateless* via JWT assinado com par de chaves RSA de 2048 bits (PKCS#8), suportando resolução híbrida via **Cookie HTTP isolado por instância** (`app.security.cookie.name`) e cabeçalho `Authorization: Bearer`.
+- **Eventos Assíncronos em Virtual Threads:** Fluxos secundários (e-mails de verificação e recuperação de senha via [Resend API](https://resend.com/)) são disparados por Eventos de Domínio (`OnUserRegisteredEvent`, `OnPasswordResetedEvent`) e processados em *background* com identidade visual parametrizada por instância (`app.brand.name`).
 
-### 3. Módulo de Relatórios: Padrão *Ports & Adapters* e Pragmatismo com Spring JDBC
-- **Desacoplamento Tecnológico:** Para relatórios gerenciais e consultas analíticas de grande volume (agregações diárias, movimentações de estoque, curva de produtos), a persistência via ORM (JPA) daria lugar a sobrecarga desnecessária. Optou-se pelo uso de consultas otimizadas com **Spring JDBC** (`JdbcTemplate`).
-- **Inversão de Dependência:** O domínio define as portas de dados (`SalesReportDataPort`, `StockReportDataPort`), enquanto a infraestrutura implementa os adaptadores (`SalesReportDataAdapter`, `StockReportDataAdapter`) que encapsulam o JDBC. 
-- **Integridade Arquitetural:** Nem uma única linha do Domínio ou da Camada de Aplicação precisou ser alterada para acomodar a transição entre JPA e JDBC, demonstrando a eficácia do padrão *Ports and Adapters* (Arquitetura Hexagonal / Clean Architecture).
+### 3. Relatórios Analíticos com *Ports & Adapters* e Spring JDBC
+- Para agregações financeiras, curva de produtos e movimentações de estoque de alto volume, o módulo `reports` evita a sobrecarga de ORM utilizando consultas otimizadas com **Spring JDBC** (`JdbcTemplate`).
+- O domínio define portas puras (`SalesReportDataPort`, `StockReportDataPort`), enquanto a infraestrutura implementa os adaptadores JDBC (`SalesReportDataAdapter`, `StockReportDataAdapter`), preservando 100% da integridade arquitetural.
+
+### 4. Observabilidade Distribuída (OpenTelemetry + LGTM) e Tratamento Global de Erros
+- **Telemetria Unificada:** Instrumentação nativa com **Micrometer**, **OpenTelemetry** e `@Observed`, exportando via OTLP para o contêiner `grafana/otel-lgtm`:
+  - **Logs (Grafana Loki):** Correlação automática de `traceId` e `spanId` em todas as linhas de log e mascaramento de dados sensíveis/LGPD (`LogMaskUtils`).
+  - **Traces (Grafana Tempo):** Rastreamento ponta a ponta das requisições HTTP, integrações externas e tarefas `@Async` (com propagação de contexto em *Virtual Threads* via `ContextPropagatingTaskDecorator`).
+  - **Métricas (Prometheus / Mimir):** Indicadores de JVM, HTTP e timers de negócio visualizados no **Grafana** com distinção por `service.instance.id`.
+- **Hierarquia Única de Exceções:** Todas as falhas de negócio estendem classes semânticas derivadas de `DomainException` e `ErrorCategory`, tratadas centralizadamente pelo `GlobalExceptionHandler` (detalhes em [`docs/OBSERVABILIDADE.md`](docs/OBSERVABILIDADE.md)).
 
 ---
 
-## 🏛️ Organização dos Bounded Contexts (Módulos)
+## 🏛️ Organização dos Bounded Contexts (Módulos do Core)
 
-O sistema segue uma organização modular onde cada pacote representa um contexto bem delimitado:
+Dentro de `orderly-framework`, cada pacote representa um contexto delimitado independente:
 
-| Módulo | Responsabilidade |
+| Módulo | Responsabilidade no Framework |
 | :--- | :--- |
-| `auth` | Cadastro, perfis, tokens, autenticação JWT com chaves RSA e eventos transacionais. |
-| `store` | Gestão de lojas/unidades físicas, endereços e status de funcionamento. |
-| `product` | Cardápio de produtos, fichas técnicas (receitas/composição) e upload de imagens via Cloudinary. |
-| `stock` | Controle de insumos, movimentações, rastreabilidade de lotes com validade e política FEFO. |
-| `shoppingCart` | Gestão de itens em carrinho e cálculo de subtotal por cliente. |
-| `sales` | Registro de pedidos, endereços de entrega e ciclo de vida das vendas. |
-| `insights` | Briefing operacional do dia, previsão de demanda e sugestão de compras. |
-| `reports` | Geração de relatórios consolidados de vendas e estoque via JDBC analítico. |
-| `address` | Gestão de endereços e vinculação territorial de usuários e lojas. |
-| `common` | Tratamento global de exceções, utilitários de resposta HTTP e classes base de domínio. |
-
-> Detalhes sobre o fluxo de dependências e a divisão entre `domain`, `application` e `infrastructure` estão descritos em [`docs/ARCHITECTURE.md`](file:///home/pedro/IdeaProjects/orderly/docs/ARCHITECTURE.md).
+| `auth` | Cadastro, perfis, tokens, autenticação JWT RSA (Cookie por instância + Bearer) e eventos transacionais de e-mail. |
+| `store` | Gestão da unidade operacional, horários (incluindo modo 24h) e *Template Method* de capacidade (`StoreCapacityPolicy`). |
+| `product` | Catálogo de produtos vendáveis, fichas técnicas (composição de insumos/BOM) e gestão de imagens via Cloudinary. |
+| `stock` | Controle de insumos, movimentações, rastreabilidade de lotes e *Hot Spot* de alocação (`LotAllocationStrategy`). |
+| `shoppingCart` | Gestão de itens no carrinho em cache (Redis) e cálculo de subtotal por cliente. |
+| `sales` | Ciclo de vida de pedidos, endereços de entrega (com `deliveryState`), simulação de frete e *Hot Spots* de consumo e precificação. |
+| `insights` | Orquestração do briefing operacional diário, estoque crítico, sugestão de compras e *Hot Spots* de demanda e lotes críticos. |
+| `reports` | Geração de relatórios gerenciais consolidados de vendas e estoque via adaptadores Spring JDBC. |
+| `address` | Gestão de endereços e vinculação territorial de clientes e unidades. |
+| `common` | Hierarquia base `DomainException`, `GlobalExceptionHandler`, utilitários HTTP/LGPD e configuração de relógio/observabilidade. |
 
 ---
 
 ## ⚖️ Trade-offs e Decisões de Escopo
 
-O Orderly foi projetado com nível de robustez voltado para produção (migrações com Flyway, testes com containers reais, autenticação com chaves assimétricas, resiliência de cache com Redis). 
-
-A principal decisão de escopo consciente tomada pelo grupo para o escopo da disciplina foi:
-- **Ausência de Gateway de Pagamento Integrado:** Não foram integradas soluções externas reais de checkout (ex.: Stripe, MercadoPago ou Pagar.me). O ciclo de vida do pedido simula os status de transação para que o foco da equipe permanecesse integralmente voltado à modelagem rica do domínio, integridade arquitetural (DDD/Clean Architecture), gestão de insumos/lotes e motor analítico.
+- **Ausência de Gateway de Pagamento Externo:** Não foram integrados *gateways* reais de pagamento (ex.: Stripe, MercadoPago). As transições financeiras do pedido são gerenciadas internamente para concentrar o esforço de engenharia na modelagem rica dos domínios, desacoplamento dos *Hot Spots*, rastreabilidade de lotes e motor analítico.
+- **Infraestrutura Compartilhada com Isolamento Lógico:** Em vez de exigir 3 contêineres PostgreSQL e 3 contêineres Redis simultâneos, o `compose.yaml` provisiona uma única instância leve de cada serviço e isola os dados das aplicações por *databases* lógicas (`orderly_burger`, `orderly_pharma`, `orderly_pc`) e índices do Redis (`0`, `1`, `2`).
 
 ---
 
 ## 🛠️ Stack Tecnológica
 
-- **Linguagem:** Java 25
-- **Framework:** Spring Boot 4
+- **Linguagem:** Java 25 (com *Virtual Threads* habilitadas)
+- **Framework & Build:** Spring Boot 4 (`4.1.1`), Maven Multi-Module
 - **Segurança:** Spring Security, OAuth2 Resource Server, JWT (Assinatura RSA 2048-bit)
-- **Persistência & Banco de Dados:** PostgreSQL, Spring Data JPA, Spring JDBC (`JdbcTemplate`), Flyway Migrations
-- **Cache & Sessão:** Redis, Spring Data Redis
+- **Persistência & Banco de Dados:** PostgreSQL (Multi-Database), Spring Data JPA, Spring JDBC (`JdbcTemplate`), Flyway Migrations
+- **Cache:** Redis, Spring Data Redis
+- **Observabilidade:** OpenTelemetry, Micrometer Tracing (`@Observed`), Spring Boot Actuator, Grafana LGTM (Loki, Grafana, Tempo, Prometheus)
 - **Infraestrutura & Containers:** Docker, Docker Compose (`compose.yaml`), Testcontainers
-- **Integrações Externas:** Cloudinary API (Imagens do Cardápio), Resend API (Envio de E-mails)
+- **Integrações Externas:** Cloudinary API (Imagens do Catálogo), Resend API (E-mails Transacionais)
 - **Testes:** JUnit 5, Mockito, Testcontainers
 
 ---
@@ -108,74 +158,94 @@ A principal decisão de escopo consciente tomada pelo grupo para o escopo da dis
    cd orderly
    ```
 
-2. **Gerar as Chaves Criptográficas (RSA):**
+2. **Gerar o Par de Chaves Criptográficas RSA (no módulo do Framework):**
    ```bash
-   mkdir -p src/main/resources/env
-   openssl genpkey -algorithm RSA -out src/main/resources/env/app.key -pkeyopt rsa_keygen_bits:2048
-   openssl rsa -pubout -in src/main/resources/env/app.key -out src/main/resources/env/app.pub
+   mkdir -p orderly-framework/src/main/resources/env
+   openssl genpkey -algorithm RSA -out orderly-framework/src/main/resources/env/app.key -pkeyopt rsa_keygen_bits:2048
+   openssl rsa -pubout -in orderly-framework/src/main/resources/env/app.key -out orderly-framework/src/main/resources/env/app.pub
    ```
 
-3. **Configurar Credenciais Obrigatórias:**
-   Configure suas credenciais do Cloudinary e Resend como variáveis de ambiente ou diretamente em `src/main/resources/application.properties`:
-   ```properties
-   cloudinary.cloud-name=seu_cloud_name
-   cloudinary.api-key=sua_api_key
-   cloudinary.api-secret=seu_api_secret
-   resend.api.key=sua_resend_api_key
-   ```
-
-4. **Executar a Aplicação:**
-   O projeto conta com o Spring Boot Docker Compose integrado. Ao iniciar, os containers de **PostgreSQL** e **Redis** sobem automaticamente:
+3. **Configurar as Variáveis de Ambiente Obrigatórias:**
    ```bash
-   ./mvnw spring-boot:run
+   export CLOUDINARY_CLOUD_NAME=seu_cloud_name
+   export CLOUDINARY_API_KEY=sua_api_key
+   export CLOUDINARY_API_SECRET=seu_api_secret
+   export RESEND_API_KEY=sua_resend_api_key   # Opcional para testes locais sem envio real de e-mail
    ```
 
-> 📖 Para instruções detalhadas de configuração e tabela completa de variáveis de ambiente, consulte o guia em [`docs/SETUP.md`](file:///home/pedro/IdeaProjects/orderly/docs/SETUP.md).
+4. **Subir a Infraestrutura e Instalar o Núcleo do Framework:**
+   ```bash
+   docker compose up -d
+   ./mvnw clean install -DskipTests
+   ```
+
+5. **Executar a(s) Instância(s) Desejada(s):**
+   Você pode iniciar uma instância específica ou rodar as três simultaneamente em terminais separados:
+   ```bash
+   # Instância 1: Hamburgueria Delivery (http://localhost:8080)
+   ./mvnw spring-boot:run -pl instances/instance-burger
+
+   # Instância 2: Farmácia de Manipulação (http://localhost:8081)
+   ./mvnw spring-boot:run -pl instances/instance-pharmacy
+
+   # Instância 3: Montadora de PCs Customizados (http://localhost:8082)
+   ./mvnw spring-boot:run -pl instances/instance-pcbuilder
+   ```
+
+> 📖 Para detalhes completos de variáveis por instância, execução via IDE, solução de problemas e acesso ao Grafana, consulte [`docs/SETUP.md`](docs/SETUP.md).
 
 ---
 
-## 🌱 Dados de Demonstração (Seed) & Usuário de Teste
+## 🌱 Dados de Demonstração (Seeds) & Acessos Locais
 
-Para facilitar a avaliação da banca e permitir que os relatórios analíticos e a previsão preditiva sejam testados com massa de dados verossímil, disponibilizamos uma carga simulando **aproximadamente 3 meses de operação real** de uma loja.
+Ao iniciar cada instância, o **Flyway** cria automaticamente a estrutura de tabelas do framework (`V1` a `V21`), o usuário administrador e o **catálogo base de produtos e fichas técnicas** específico daquela aplicação (`V100`/`V101`).
 
-### O que o Seed popula:
-- Usuários e perfis de acesso;
-- Cardápio de produtos com fichas técnicas e insumos cadastrados;
-- Histórico contínuo de movimentações de estoque e controle de lotes com validade (FEFO);
-- Histórico distribuído de vendas/pedidos em múltiplos status ao longo de ~90 dias (permitindo que o algoritmo de 8 semanas de `insights` e os relatórios analíticos de `reports` calculem tendências e métricas reais).
+Para popular adicionalmente uma **massa histórica realista de ~90 dias de operação** (clientes, lotes em diferentes faixas de validade/*aging*, movimentações e histórico de vendas para exercitar os algoritmos de `insights` e `reports`), execute os scripts de demonstração de cada instância com o Docker ativo:
 
-### Como aplicar o Seed:
-Com a aplicação e os contêineres do banco em execução, execute o script utilitário no terminal:
 ```bash
-./scripts/seed-insights-demo.sh
+# Popular histórico de demonstração da Hamburgueria (orderly_burger)
+./instances/instance-burger/scripts/seed-insights-demo.sh
+
+# Popular histórico de demonstração da Farmácia (orderly_pharma)
+./instances/instance-pharmacy/scripts/seed-insights-demo.sh
+
+# Popular histórico de demonstração da Montadora de PCs (orderly_pc)
+./instances/instance-pcbuilder/scripts/seed-insights-demo.sh
 ```
-*(Ou importe diretamente o script SQL [`scripts/seed-insights-demo.sql`](file:///home/pedro/IdeaProjects/orderly/scripts/seed-insights-demo.sql) no seu cliente PostgreSQL)*.
 
-### Credenciais do Usuário de Teste (Admin):
-Para autenticar na API ou efetuar login na [interface web](https://github.com/nzsyuu/orderly-frontend) com permissões administrativas completas:
+### Credenciais Padrão de Desenvolvimento
 
-| Campo | Valor |
-| :--- | :--- |
-| **E-mail** | `admin@orderly.com` |
-| **Senha** | `admin123` |
+| Serviço / Perfil | Endereço / Identificador | Credenciais |
+| :--- | :--- | :--- |
+| **Usuário Admin (nas 3 instâncias)** | APIs `8080`, `8081`, `8082` / [Frontend Web](https://github.com/nzsyuu/orderly-frontend) | `admin@orderly.com` / `admin123` |
+| **Painel Grafana (Logs, Traces e Métricas)** | `http://localhost:3000` | `admin` / `admin` |
 
 ---
 
 ## 🧪 Qualidade de Código e Testes
 
-O projeto conta com suíte de testes unitários isolados para as regras de negócio de domínio e testes de integração utilizando **Testcontainers** para subir instâncias reais do PostgreSQL e Redis durante a validação.
+O projeto conta com testes unitários agnósticos no núcleo do framework, testes unitários dedicados para todas as especializações de *Hot Spots* de cada domínio e testes de integração com **Testcontainers**.
 
-Para executar todos os testes automatizados:
 ```bash
+# Executar toda a suíte de testes (Framework + todas as 3 Instâncias)
 ./mvnw test
+
+# Executar apenas os testes unitários agnósticos do núcleo do framework
+./mvnw test -pl orderly-framework
+
+# Executar os testes de uma instância específica
+./mvnw test -pl instances/instance-burger -am
 ```
 
 ---
 
 ## 📚 Documentações Complementares
 
-- 📐 [Guia de Arquitetura e Decisões de DDD/Clean Arch](file:///home/pedro/IdeaProjects/orderly/docs/ARCHITECTURE.md)
-- ⚙️ [Guia de Configuração e Execução Completo](file:///home/pedro/IdeaProjects/orderly/docs/SETUP.md)
-- 📊 [Documentação da Lógica de Cálculos e APIs do Módulo de Insights](file:///home/pedro/IdeaProjects/orderly/docs/insights/03-Calculos-e-API.md)
-- 📝 [Implementação e Detalhamento da V1 do Módulo de Insights](file:///home/pedro/IdeaProjects/orderly/docs/insights/05-Implementacao-V1.md)
-- 🌐 [Repositório da Interface Web (Frontend)](https://github.com/nzsyuu/orderly-frontend)
+- ⚙️ [Guia Completo de Configuração e Execução (`docs/SETUP.md`)](docs/SETUP.md)
+- 🏛️ [Guia de Evolução Arquitetural — Do Monólito ao Framework (`docs/EVOLUCAO-ARQUITETURAL-FASE2.md`)](docs/EVOLUCAO-ARQUITETURAL-FASE2.md)
+- 🗺️ [Roadmap de Engenharia e Modelagem dos Hot Spots (`docs/FASE2-ROADMAP-IMPLEMENTACAO.md`)](docs/FASE2-ROADMAP-IMPLEMENTACAO.md)
+- 📐 [Guia de Arquitetura DDD & Clean Architecture (`docs/ARCHITECTURE.md`)](docs/ARCHITECTURE.md)
+- 📈 [Guia de Observabilidade, Logging e Tratamento de Erros (`docs/OBSERVABILIDADE.md`)](docs/OBSERVABILIDADE.md)
+- 🧩 [Diagramas de Classes UML — Antes e Após Refatoração (`docs/diagramas-classes/`)](docs/diagramas-classes/)
+- 📊 [Documentação Original de Cálculos e APIs de Insights (`docs/insights/03-Calculos-e-API.md`)](docs/insights/03-Calculos-e-API.md)
+- 🌐 [Repositório da Interface Web — Frontend (`orderly-frontend`)](https://github.com/nzsyuu/orderly-frontend)
